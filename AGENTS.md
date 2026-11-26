@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project architecture
+
+- Keep UI dependent on repository interfaces rather than importing mock fixtures directly, so the data source can later switch to the API without rewriting screens.
