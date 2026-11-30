@@ -32,3 +32,4 @@ use the editor.
 ## Project architecture
 
 - Keep UI dependent on repository interfaces rather than importing mock fixtures directly, so the data source can later switch to the API without rewriting screens.
+- Keep `/` as the public VocabUp homepage and place the existing learner dashboard at `/dashboard`, so the public introduction and learning workspace remain distinct.
