@@ -1,0 +1,1515 @@
+{
+  "datasetFile": "vocabup-vocabulary.json",
+  "schemaFile": "vocabup-vocabulary.schema.json",
+  "sourceFile": "Danh-sach-3000-tu-vung-TOEIC.docx.pdf",
+  "validationStatus": "PASSED",
+  "schemaValidationEngine": "not_installed_used_strict_validator",
+  "summary": {
+    "totalProcessed": 3522,
+    "totalValid": 3522,
+    "totalUnverified": 0,
+    "recordsWithMissingInfo": 3,
+    "duplicateWordGroupsCount": 55,
+    "duplicateWordExtraOccurrences": 55,
+    "ipaNeedsReviewCount": 4,
+    "totalMeanings": 4408,
+    "totalExamples": 4408,
+    "wordsWithExamples": 3522,
+    "wordsWithWordForms": 2448,
+    "wordsWithSynonyms": 3026,
+    "wordsWithAntonyms": 1876,
+    "wordsWithSynonymsOrAntonyms": 3120,
+    "wordsWithCollocations": 3501
+  },
+  "distributions": {
+    "level": {
+      "null": 7,
+      "A2": 951,
+      "B1": 1726,
+      "A1": 824,
+      "TOEIC": 14
+    },
+    "partOfSpeech": {
+      "verb": 905,
+      "adjective": 789,
+      "noun": 1904,
+      "adverb": 394,
+      "preposition": 73,
+      "other": 106,
+      "conjunction": 35,
+      "pronoun": 73,
+      "interjection": 16
+    }
+  },
+  "exerciseReadiness": {
+    "flashcard": true,
+    "multipleChoice": true,
+    "fillInTheBlank": true,
+    "matching": true,
+    "wordFormation": true,
+    "synonymQuiz": true,
+    "antonymQuiz": true,
+    "sentenceCompletion": true,
+    "spelling": true,
+    "listening": true
+  },
+  "sourceExtractionNotes": {
+    "rawNumberedRowsInPdf": 3587,
+    "emptyRowsRemoved": [
+      298
+    ],
+    "mergedWrappedContinuationsCount": 64,
+    "actualVocabularyEntries": 3522
+  },
+  "duplicateWords": [
+    {
+      "wordLower": "advertisement",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_000047",
+          "index": 47,
+          "originalIndex": 47,
+          "word": "advertisement",
+          "partOfSpeech": [
+            "noun"
+          ]
+        },
+        {
+          "id": "word_000070",
+          "index": 70,
+          "originalIndex": 70,
+          "word": "advertisement",
+          "partOfSpeech": [
+            "noun"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "apart from",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_000164",
+          "index": 164,
+          "originalIndex": 164,
+          "word": "apart from",
+          "partOfSpeech": [
+            "preposition"
+          ]
+        },
+        {
+          "id": "word_000211",
+          "index": 211,
+          "originalIndex": 211,
+          "word": "apart from",
+          "partOfSpeech": [
+            "preposition"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "cent",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_000431",
+          "index": 431,
+          "originalIndex": 432,
+          "word": "cent",
+          "partOfSpeech": [
+            "noun"
+          ]
+        },
+        {
+          "id": "word_000488",
+          "index": 488,
+          "originalIndex": 489,
+          "word": "cent",
+          "partOfSpeech": [
+            "noun"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "centimetre",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_000489",
+          "index": 489,
+          "originalIndex": 490,
+          "word": "centimetre",
+          "partOfSpeech": [
+            "noun"
+          ]
+        },
+        {
+          "id": "word_000573",
+          "index": 573,
+          "originalIndex": 574,
+          "word": "centimetre",
+          "partOfSpeech": [
+            "noun"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "close",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_000563",
+          "index": 563,
+          "originalIndex": 564,
+          "word": "close",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_000565",
+          "index": 565,
+          "originalIndex": 566,
+          "word": "close",
+          "partOfSpeech": [
+            "verb"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "could",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_000447",
+          "index": 447,
+          "originalIndex": 448,
+          "word": "could",
+          "partOfSpeech": [
+            "verb"
+          ]
+        },
+        {
+          "id": "word_000713",
+          "index": 713,
+          "originalIndex": 722,
+          "word": "could",
+          "partOfSpeech": [
+            "verb"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "each other",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_000978",
+          "index": 978,
+          "originalIndex": 994,
+          "word": "each other",
+          "partOfSpeech": [
+            "pronoun"
+          ]
+        },
+        {
+          "id": "word_002124",
+          "index": 2124,
+          "originalIndex": 2151,
+          "word": "each other",
+          "partOfSpeech": [
+            "pronoun"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "enquiry",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001058",
+          "index": 1058,
+          "originalIndex": 1075,
+          "word": "enquiry",
+          "partOfSpeech": [
+            "noun"
+          ]
+        },
+        {
+          "id": "word_001619",
+          "index": 1619,
+          "originalIndex": 1642,
+          "word": "enquiry",
+          "partOfSpeech": [
+            "noun"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "forward",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001287",
+          "index": 1287,
+          "originalIndex": 1306,
+          "word": "forward",
+          "partOfSpeech": [
+            "adverb"
+          ]
+        },
+        {
+          "id": "word_001288",
+          "index": 1288,
+          "originalIndex": 1308,
+          "word": "forward",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "freeze",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001295",
+          "index": 1295,
+          "originalIndex": 1315,
+          "word": "freeze",
+          "partOfSpeech": [
+            "verb"
+          ]
+        },
+        {
+          "id": "word_001314",
+          "index": 1314,
+          "originalIndex": 1334,
+          "word": "freeze",
+          "partOfSpeech": [
+            "noun",
+            "verb"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "gram",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001375",
+          "index": 1375,
+          "originalIndex": 1395,
+          "word": "gram",
+          "partOfSpeech": [
+            "noun"
+          ]
+        },
+        {
+          "id": "word_001396",
+          "index": 1396,
+          "originalIndex": 1416,
+          "word": "gram",
+          "partOfSpeech": [
+            "noun"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "grey",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001410",
+          "index": 1410,
+          "originalIndex": 1430,
+          "word": "grey",
+          "partOfSpeech": [
+            "adjective",
+            "noun"
+          ]
+        },
+        {
+          "id": "word_001414",
+          "index": 1414,
+          "originalIndex": 1434,
+          "word": "grey",
+          "partOfSpeech": [
+            "adjective",
+            "noun"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "kilometre",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001715",
+          "index": 1715,
+          "originalIndex": 1740,
+          "word": "kilometre",
+          "partOfSpeech": [
+            "noun"
+          ]
+        },
+        {
+          "id": "word_001723",
+          "index": 1723,
+          "originalIndex": 1748,
+          "word": "kilometre",
+          "partOfSpeech": [
+            "noun"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "litre",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001735",
+          "index": 1735,
+          "originalIndex": 1760,
+          "word": "litre",
+          "partOfSpeech": [
+            "noun"
+          ]
+        },
+        {
+          "id": "word_001809",
+          "index": 1809,
+          "originalIndex": 1836,
+          "word": "litre",
+          "partOfSpeech": [
+            "noun"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "live",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001812",
+          "index": 1812,
+          "originalIndex": 1839,
+          "word": "live",
+          "partOfSpeech": [
+            "adjective",
+            "adverb"
+          ]
+        },
+        {
+          "id": "word_001813",
+          "index": 1813,
+          "originalIndex": 1840,
+          "word": "live",
+          "partOfSpeech": [
+            "verb"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "march",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001882",
+          "index": 1882,
+          "originalIndex": 1909,
+          "word": "March",
+          "partOfSpeech": [
+            "noun"
+          ]
+        },
+        {
+          "id": "word_001883",
+          "index": 1883,
+          "originalIndex": 1910,
+          "word": "march",
+          "partOfSpeech": [
+            "verb",
+            "noun"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "may",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001900",
+          "index": 1900,
+          "originalIndex": 1927,
+          "word": "may",
+          "partOfSpeech": [
+            "verb"
+          ]
+        },
+        {
+          "id": "word_001901",
+          "index": 1901,
+          "originalIndex": 1928,
+          "word": "May",
+          "partOfSpeech": [
+            "noun"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "miss",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001957",
+          "index": 1957,
+          "originalIndex": 1984,
+          "word": "miss",
+          "partOfSpeech": [
+            "verb",
+            "noun"
+          ]
+        },
+        {
+          "id": "word_001958",
+          "index": 1958,
+          "originalIndex": 1985,
+          "word": "Miss",
+          "partOfSpeech": [
+            "noun"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "mum",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001969",
+          "index": 1969,
+          "originalIndex": 1996,
+          "word": "mum",
+          "partOfSpeech": [
+            "noun"
+          ]
+        },
+        {
+          "id": "word_002003",
+          "index": 2003,
+          "originalIndex": 2030,
+          "word": "mum",
+          "partOfSpeech": [
+            "noun"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "penny",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_002222",
+          "index": 2222,
+          "originalIndex": 2252,
+          "word": "penny",
+          "partOfSpeech": [
+            "noun"
+          ]
+        },
+        {
+          "id": "word_002224",
+          "index": 2224,
+          "originalIndex": 2254,
+          "word": "penny",
+          "partOfSpeech": [
+            "noun"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "pint",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_002269",
+          "index": 2269,
+          "originalIndex": 2299,
+          "word": "pint",
+          "partOfSpeech": [
+            "noun"
+          ]
+        },
+        {
+          "id": "word_002430",
+          "index": 2430,
+          "originalIndex": 2467,
+          "word": "pint",
+          "partOfSpeech": [
+            "noun"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "swollen",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_003070",
+          "index": 3070,
+          "originalIndex": 3127,
+          "word": "swollen",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003078",
+          "index": 3078,
+          "originalIndex": 3135,
+          "word": "swollen",
+          "partOfSpeech": [
+            "verb",
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "transport",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_003227",
+          "index": 3227,
+          "originalIndex": 3286,
+          "word": "transport",
+          "partOfSpeech": [
+            "noun"
+          ]
+        },
+        {
+          "id": "word_003228",
+          "index": 3228,
+          "originalIndex": 3288,
+          "word": "transport",
+          "partOfSpeech": [
+            "verb"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unable",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_000005",
+          "index": 5,
+          "originalIndex": 5,
+          "word": "unable",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003268",
+          "index": 3268,
+          "originalIndex": 3328,
+          "word": "unable",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unacceptable",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_000019",
+          "index": 19,
+          "originalIndex": 19,
+          "word": "unacceptable",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003269",
+          "index": 3269,
+          "originalIndex": 3329,
+          "word": "unacceptable",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "uncertain",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_000496",
+          "index": 496,
+          "originalIndex": 497,
+          "word": "uncertain",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003270",
+          "index": 3270,
+          "originalIndex": 3330,
+          "word": "uncertain",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "uncomfortable",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_000598",
+          "index": 598,
+          "originalIndex": 600,
+          "word": "uncomfortable",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003272",
+          "index": 3272,
+          "originalIndex": 3332,
+          "word": "uncomfortable",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unconscious",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_000656",
+          "index": 656,
+          "originalIndex": 663,
+          "word": "unconscious",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003273",
+          "index": 3273,
+          "originalIndex": 3333,
+          "word": "unconscious",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "uncontrolled",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_000690",
+          "index": 690,
+          "originalIndex": 698,
+          "word": "uncontrolled",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003274",
+          "index": 3274,
+          "originalIndex": 3334,
+          "word": "uncontrolled",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "undo",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_000932",
+          "index": 932,
+          "originalIndex": 947,
+          "word": "undo",
+          "partOfSpeech": [
+            "verb"
+          ]
+        },
+        {
+          "id": "word_003282",
+          "index": 3282,
+          "originalIndex": 3342,
+          "word": "undo",
+          "partOfSpeech": [
+            "verb"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unemployed",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001033",
+          "index": 1033,
+          "originalIndex": 1049,
+          "word": "unemployed",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003283",
+          "index": 3283,
+          "originalIndex": 3343,
+          "word": "unemployed",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unemployment",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001037",
+          "index": 1037,
+          "originalIndex": 1053,
+          "word": "unemployment",
+          "partOfSpeech": [
+            "noun"
+          ]
+        },
+        {
+          "id": "word_003284",
+          "index": 3284,
+          "originalIndex": 3344,
+          "word": "unemployment",
+          "partOfSpeech": [
+            "noun"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unexpected",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001132",
+          "index": 1132,
+          "originalIndex": 1150,
+          "word": "unexpected",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003285",
+          "index": 3285,
+          "originalIndex": 3345,
+          "word": "unexpected",
+          "partOfSpeech": [
+            "adjective",
+            "adverb"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unfair",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001170",
+          "index": 1170,
+          "originalIndex": 1188,
+          "word": "unfair",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003286",
+          "index": 3286,
+          "originalIndex": 3346,
+          "word": "unfair",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unfriendly",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001306",
+          "index": 1306,
+          "originalIndex": 1326,
+          "word": "unfriendly",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003289",
+          "index": 3289,
+          "originalIndex": 3349,
+          "word": "unfriendly",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unhappiness",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001441",
+          "index": 1441,
+          "originalIndex": 1461,
+          "word": "unhappiness",
+          "partOfSpeech": [
+            "noun"
+          ]
+        },
+        {
+          "id": "word_003290",
+          "index": 3290,
+          "originalIndex": 3350,
+          "word": "unhappiness",
+          "partOfSpeech": [
+            "noun"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unhappy",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001444",
+          "index": 1444,
+          "originalIndex": 1464,
+          "word": "unhappy",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003291",
+          "index": 3291,
+          "originalIndex": 3351,
+          "word": "unhappy",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unimportant",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001567",
+          "index": 1567,
+          "originalIndex": 1589,
+          "word": "unimportant",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003293",
+          "index": 3293,
+          "originalIndex": 3353,
+          "word": "unimportant",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unkind",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001718",
+          "index": 1718,
+          "originalIndex": 1743,
+          "word": "unkind",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003301",
+          "index": 3301,
+          "originalIndex": 3361,
+          "word": "unkind",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unknown",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001732",
+          "index": 1732,
+          "originalIndex": 1757,
+          "word": "unknown",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003302",
+          "index": 3302,
+          "originalIndex": 3362,
+          "word": "unknown",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unlike",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001797",
+          "index": 1797,
+          "originalIndex": 1824,
+          "word": "unlike",
+          "partOfSpeech": [
+            "preposition",
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003304",
+          "index": 3304,
+          "originalIndex": 3364,
+          "word": "unlike",
+          "partOfSpeech": [
+            "preposition",
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unlikely",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001799",
+          "index": 1799,
+          "originalIndex": 1826,
+          "word": "unlikely",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003305",
+          "index": 3305,
+          "originalIndex": 3365,
+          "word": "unlikely",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unload",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001817",
+          "index": 1817,
+          "originalIndex": 1844,
+          "word": "unload",
+          "partOfSpeech": [
+            "verb"
+          ]
+        },
+        {
+          "id": "word_003306",
+          "index": 3306,
+          "originalIndex": 3366,
+          "word": "unload",
+          "partOfSpeech": [
+            "verb"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unlucky",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001851",
+          "index": 1851,
+          "originalIndex": 1878,
+          "word": "unlucky",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003307",
+          "index": 3307,
+          "originalIndex": 3367,
+          "word": "unlucky",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unnecessary",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_002032",
+          "index": 2032,
+          "originalIndex": 2059,
+          "word": "unnecessary",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003308",
+          "index": 3308,
+          "originalIndex": 3368,
+          "word": "unnecessary",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unpleasant",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_002288",
+          "index": 2288,
+          "originalIndex": 2319,
+          "word": "unpleasant",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003309",
+          "index": 3309,
+          "originalIndex": 3369,
+          "word": "unpleasant",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unreasonable",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_002504",
+          "index": 2504,
+          "originalIndex": 2541,
+          "word": "unreasonable",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003310",
+          "index": 3310,
+          "originalIndex": 3370,
+          "word": "unreasonable",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unsteady",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_002952",
+          "index": 2952,
+          "originalIndex": 3008,
+          "word": "unsteady",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003311",
+          "index": 3311,
+          "originalIndex": 3371,
+          "word": "unsteady",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unsuccessful",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_003016",
+          "index": 3016,
+          "originalIndex": 3072,
+          "word": "unsuccessful",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003312",
+          "index": 3312,
+          "originalIndex": 3372,
+          "word": "unsuccessful",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "untidy",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_003169",
+          "index": 3169,
+          "originalIndex": 3227,
+          "word": "untidy",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003313",
+          "index": 3313,
+          "originalIndex": 3373,
+          "word": "untidy",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unusual",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_003315",
+          "index": 3315,
+          "originalIndex": 3375,
+          "word": "unusual",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003339",
+          "index": 3339,
+          "originalIndex": 3399,
+          "word": "unusual",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "unwilling",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_003316",
+          "index": 3316,
+          "originalIndex": 3376,
+          "word": "unwilling",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003456",
+          "index": 3456,
+          "originalIndex": 3518,
+          "word": "unwilling",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "used to",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_003332",
+          "index": 3332,
+          "originalIndex": 3392,
+          "word": "used to",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003333",
+          "index": 3333,
+          "originalIndex": 3393,
+          "word": "used to",
+          "partOfSpeech": [
+            "verb"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "well known",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_001733",
+          "index": 1733,
+          "originalIndex": 1758,
+          "word": "well known",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        },
+        {
+          "id": "word_003422",
+          "index": 3422,
+          "originalIndex": 3483,
+          "word": "well known",
+          "partOfSpeech": [
+            "adjective"
+          ]
+        }
+      ]
+    },
+    {
+      "wordLower": "wind",
+      "count": 2,
+      "occurrences": [
+        {
+          "id": "word_003461",
+          "index": 3461,
+          "originalIndex": 3523,
+          "word": "wind",
+          "partOfSpeech": [
+            "verb"
+          ]
+        },
+        {
+          "id": "word_003463",
+          "index": 3463,
+          "originalIndex": 3525,
+          "word": "wind",
+          "partOfSpeech": [
+            "noun"
+          ]
+        }
+      ]
+    }
+  ],
+  "ipaNeedsReview": [
+    {
+      "id": "word_000153",
+      "index": 153,
+      "word": "anti-",
+      "ipa": null,
+      "reason": "missing_ipa"
+    },
+    {
+      "id": "word_001003",
+      "index": 1003,
+      "word": "e.g.",
+      "ipa": null,
+      "reason": "missing_ipa"
+    },
+    {
+      "id": "word_002358",
+      "index": 2358,
+      "word": "present",
+      "ipa": "/ˈpreznt/ (adj., n.); /prɪˈzent/ (v.)",
+      "reason": "missing_slashes"
+    },
+    {
+      "id": "word_002487",
+      "index": 2487,
+      "word": "re-",
+      "ipa": null,
+      "reason": "missing_ipa"
+    }
+  ],
+  "unverifiedRecords": [],
+  "recordsMissingInfo": [
+    {
+      "id": "word_000153",
+      "index": 153,
+      "word": "anti-",
+      "missingFields": [
+        "pronunciation.ipa"
+      ]
+    },
+    {
+      "id": "word_001003",
+      "index": 1003,
+      "word": "e.g.",
+      "missingFields": [
+        "pronunciation.ipa"
+      ]
+    },
+    {
+      "id": "word_002487",
+      "index": 2487,
+      "word": "re-",
+      "missingFields": [
+        "pronunciation.ipa"
+      ]
+    }
+  ],
+  "errors": [],
+  "warnings": [
+    "Duplicate headword 'advertisement' appears 2 times in source (indices [47, 70]) - preserved per source policy.",
+    "Duplicate headword 'apart from' appears 2 times in source (indices [164, 211]) - preserved per source policy.",
+    "Duplicate headword 'cent' appears 2 times in source (indices [431, 488]) - preserved per source policy.",
+    "Duplicate headword 'centimetre' appears 2 times in source (indices [489, 573]) - preserved per source policy.",
+    "Duplicate headword 'close' appears 2 times in source (indices [563, 565]) - preserved per source policy.",
+    "Duplicate headword 'could' appears 2 times in source (indices [447, 713]) - preserved per source policy.",
+    "Duplicate headword 'each other' appears 2 times in source (indices [978, 2124]) - preserved per source policy.",
+    "Duplicate headword 'enquiry' appears 2 times in source (indices [1058, 1619]) - preserved per source policy.",
+    "Duplicate headword 'forward' appears 2 times in source (indices [1287, 1288]) - preserved per source policy.",
+    "Duplicate headword 'freeze' appears 2 times in source (indices [1295, 1314]) - preserved per source policy.",
+    "Duplicate headword 'gram' appears 2 times in source (indices [1375, 1396]) - preserved per source policy.",
+    "Duplicate headword 'grey' appears 2 times in source (indices [1410, 1414]) - preserved per source policy.",
+    "Duplicate headword 'kilometre' appears 2 times in source (indices [1715, 1723]) - preserved per source policy.",
+    "Duplicate headword 'litre' appears 2 times in source (indices [1735, 1809]) - preserved per source policy.",
+    "Duplicate headword 'live' appears 2 times in source (indices [1812, 1813]) - preserved per source policy.",
+    "Duplicate headword 'march' appears 2 times in source (indices [1882, 1883]) - preserved per source policy.",
+    "Duplicate headword 'may' appears 2 times in source (indices [1900, 1901]) - preserved per source policy.",
+    "Duplicate headword 'miss' appears 2 times in source (indices [1957, 1958]) - preserved per source policy.",
+    "Duplicate headword 'mum' appears 2 times in source (indices [1969, 2003]) - preserved per source policy.",
+    "Duplicate headword 'penny' appears 2 times in source (indices [2222, 2224]) - preserved per source policy.",
+    "Duplicate headword 'pint' appears 2 times in source (indices [2269, 2430]) - preserved per source policy.",
+    "Duplicate headword 'swollen' appears 2 times in source (indices [3070, 3078]) - preserved per source policy.",
+    "Duplicate headword 'transport' appears 2 times in source (indices [3227, 3228]) - preserved per source policy.",
+    "Duplicate headword 'unable' appears 2 times in source (indices [5, 3268]) - preserved per source policy.",
+    "Duplicate headword 'unacceptable' appears 2 times in source (indices [19, 3269]) - preserved per source policy.",
+    "Duplicate headword 'uncertain' appears 2 times in source (indices [496, 3270]) - preserved per source policy.",
+    "Duplicate headword 'uncomfortable' appears 2 times in source (indices [598, 3272]) - preserved per source policy.",
+    "Duplicate headword 'unconscious' appears 2 times in source (indices [656, 3273]) - preserved per source policy.",
+    "Duplicate headword 'uncontrolled' appears 2 times in source (indices [690, 3274]) - preserved per source policy.",
+    "Duplicate headword 'undo' appears 2 times in source (indices [932, 3282]) - preserved per source policy.",
+    "Duplicate headword 'unemployed' appears 2 times in source (indices [1033, 3283]) - preserved per source policy.",
+    "Duplicate headword 'unemployment' appears 2 times in source (indices [1037, 3284]) - preserved per source policy.",
+    "Duplicate headword 'unexpected' appears 2 times in source (indices [1132, 3285]) - preserved per source policy.",
+    "Duplicate headword 'unfair' appears 2 times in source (indices [1170, 3286]) - preserved per source policy.",
+    "Duplicate headword 'unfriendly' appears 2 times in source (indices [1306, 3289]) - preserved per source policy.",
+    "Duplicate headword 'unhappiness' appears 2 times in source (indices [1441, 3290]) - preserved per source policy.",
+    "Duplicate headword 'unhappy' appears 2 times in source (indices [1444, 3291]) - preserved per source policy.",
+    "Duplicate headword 'unimportant' appears 2 times in source (indices [1567, 3293]) - preserved per source policy.",
+    "Duplicate headword 'unkind' appears 2 times in source (indices [1718, 3301]) - preserved per source policy.",
+    "Duplicate headword 'unknown' appears 2 times in source (indices [1732, 3302]) - preserved per source policy.",
+    "Duplicate headword 'unlike' appears 2 times in source (indices [1797, 3304]) - preserved per source policy.",
+    "Duplicate headword 'unlikely' appears 2 times in source (indices [1799, 3305]) - preserved per source policy.",
+    "Duplicate headword 'unload' appears 2 times in source (indices [1817, 3306]) - preserved per source policy.",
+    "Duplicate headword 'unlucky' appears 2 times in source (indices [1851, 3307]) - preserved per source policy.",
+    "Duplicate headword 'unnecessary' appears 2 times in source (indices [2032, 3308]) - preserved per source policy.",
+    "Duplicate headword 'unpleasant' appears 2 times in source (indices [2288, 3309]) - preserved per source policy.",
+    "Duplicate headword 'unreasonable' appears 2 times in source (indices [2504, 3310]) - preserved per source policy.",
+    "Duplicate headword 'unsteady' appears 2 times in source (indices [2952, 3311]) - preserved per source policy.",
+    "Duplicate headword 'unsuccessful' appears 2 times in source (indices [3016, 3312]) - preserved per source policy.",
+    "Duplicate headword 'untidy' appears 2 times in source (indices [3169, 3313]) - preserved per source policy.",
+    "Duplicate headword 'unusual' appears 2 times in source (indices [3315, 3339]) - preserved per source policy.",
+    "Duplicate headword 'unwilling' appears 2 times in source (indices [3316, 3456]) - preserved per source policy.",
+    "Duplicate headword 'used to' appears 2 times in source (indices [3332, 3333]) - preserved per source policy.",
+    "Duplicate headword 'well known' appears 2 times in source (indices [1733, 3422]) - preserved per source policy.",
+    "Duplicate headword 'wind' appears 2 times in source (indices [3461, 3463]) - preserved per source policy.",
+    "IPA review [word_000153 'anti-']: missing_ipa (None)",
+    "IPA review [word_001003 'e.g.']: missing_ipa (None)",
+    "IPA review [word_002358 'present']: missing_slashes ('/ˈpreznt/ (adj., n.); /prɪˈzent/ (v.)')",
+    "IPA review [word_002487 're-']: missing_ipa (None)"
+  ]
+}

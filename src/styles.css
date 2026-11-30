@@ -73,6 +73,41 @@
   --color-sage-soft: var(--sage-soft);
   --color-gold-soft: var(--gold-soft);
   --color-forest-soft: var(--forest-soft);
+  --color-ed-surface: #ebfef4;
+  --color-ed-surface-low: #e5f8ee;
+  --color-ed-surface-container: #dff2e9;
+  --color-ed-surface-high: #daede3;
+  --color-ed-surface-highest: #d4e7dd;
+  --color-ed-surface-lowest: #ffffff;
+  --color-ed-surface-bright: #ebfef4;
+  --color-ed-primary: #043426;
+  --color-ed-primary-container: #204b3b;
+  --color-ed-primary-fixed: #beedd7;
+  --color-ed-primary-fixed-dim: #a3d0bb;
+  --color-ed-on-primary: #ffffff;
+  --color-ed-on-primary-container: #8dbaa5;
+  --color-ed-on-primary-fixed-variant: #244e3e;
+  --color-ed-secondary: #795825;
+  --color-ed-secondary-container: #fdd092;
+  --color-ed-secondary-fixed: #ffddb2;
+  --color-ed-on-secondary-container: #785724;
+  --color-ed-on-secondary-fixed-variant: #5f4110;
+  --color-ed-tertiary: #18331e;
+  --color-ed-tertiary-fixed: #cbebcb;
+  --color-ed-on-surface: #0f1f19;
+  --color-ed-on-surface-variant: #414944;
+  --color-ed-outline: #717974;
+  --color-ed-outline-variant: #c0c8c3;
+  --color-ed-error: #ba1a1a;
+  --color-ed-error-container: #ffdad6;
+  --color-ed-on-error-container: #93000a;
+  --spacing-space-xs: 0.25rem;
+  --spacing-space-sm: 0.5rem;
+  --spacing-space-md: 1rem;
+  --spacing-space-lg: 1.5rem;
+  --spacing-space-xl: 2.5rem;
+  --spacing-space-2xl: 4rem;
+  --spacing-gutter: 1.5rem;
   --font-sans: "Be Vietnam Pro", sans-serif;
   --font-display: "Be Vietnam Pro", sans-serif;
 }
@@ -337,13 +372,14 @@
     inset: auto 0 0;
     z-index: 30;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     border-top: 1px solid var(--color-border);
     background: var(--color-card);
     padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
   }
 
-  .mobile-dashboard-nav a {
+  .mobile-dashboard-nav a,
+  .mobile-dashboard-nav button {
     display: flex;
     min-height: 48px;
     flex-direction: column;
@@ -353,9 +389,13 @@
     color: var(--color-muted-foreground);
     font-size: 0.67rem;
     text-decoration: none;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
   }
 
-  .mobile-dashboard-nav a[aria-current="page"] {
+  .mobile-dashboard-nav a[aria-current="page"],
+  .mobile-dashboard-nav button[aria-expanded="true"] {
     color: var(--color-primary);
     font-weight: 700;
   }
@@ -376,4 +416,116 @@
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Editorial landing typography & container scale (aligned with DESIGN.md) */
+.ed-container {
+  max-width: 1600px;
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .ed-container {
+    padding-left: 3rem;
+    padding-right: 3rem;
+  }
+}
+
+.ed-headline-xl {
+  font-family: var(--font-display);
+  font-size: 36px;
+  line-height: 44px;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+@media (min-width: 768px) {
+  .ed-headline-xl {
+    font-size: 56px;
+    line-height: 64px;
+    letter-spacing: -0.03em;
+  }
+}
+
+.ed-headline-lg {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 36px;
+  letter-spacing: -0.015em;
+  font-weight: 700;
+}
+
+@media (min-width: 768px) {
+  .ed-headline-lg {
+    font-size: 40px;
+    line-height: 48px;
+    letter-spacing: -0.025em;
+  }
+}
+
+.ed-headline-md {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 36px;
+  letter-spacing: -0.015em;
+  font-weight: 600;
+}
+
+.ed-headline-sm {
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 30px;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+}
+
+.ed-body-lg {
+  font-size: 18px;
+  line-height: 28px;
+  letter-spacing: -0.005em;
+  font-weight: 400;
+}
+
+.ed-body-md {
+  font-size: 16px;
+  line-height: 26px;
+  font-weight: 400;
+}
+
+.ed-body-sm {
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+}
+
+.ed-label-lg {
+  font-size: 15px;
+  line-height: 20px;
+  letter-spacing: 0.01em;
+  font-weight: 600;
+}
+
+.ed-label-md {
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 0.02em;
+  font-weight: 500;
+}
+
+.ed-label-sm {
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+}
+
+.ed-phonetic {
+  font-size: 16px;
+  line-height: 24px;
+  letter-spacing: 0.02em;
+  font-weight: 400;
 }

@@ -1,0 +1,26 @@
+# Version control & local secrets
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+
+# Dependencies & local build artifacts
+node_modules
+dist
+dist-ssr
+.output
+.nitro
+.tanstack
+.wrangler
+logs
+*.log
+npm-debug.log*
+
+# Non-runtime reference files & large raw docs
+screen.png
+code.html
+DESIGN.md
+VOCABUP-DATASET-INTEGRATION.md
+Danh-sach-3000-tu-vung-TOEIC.docx.pdf
+supabase

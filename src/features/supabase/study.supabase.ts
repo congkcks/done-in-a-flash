@@ -1,0 +1,734 @@
+import { getLocalDateKey } from "@/features/shared/date";
+import {
+  calculateFlashcardSessionXp,
+  createEmptyLearningRecord,
+  isLearningRecordDue,
+  scheduleLearningReview,
+  toWordProgress,
+} from "@/features/shared/learning-rules";
+import { mapLegacyWordId } from "@/features/shared/storage";
+import type {
+  ActivityLogEntry,
+  FlashcardSourceType,
+  LearningActivity,
+  LearningRecord,
+  ReviewEvent,
+  ReviewRating,
+  StudySession,
+  VocabularyEntry,
+  VocabularyWithProgress,
+} from "@/features/shared/types";
+import type {
+  FlashcardCompletionResult,
+  FlashcardDeck,
+  ReviewSubmissionResult,
+  StartFlashcardOptions,
+  StudyRepository,
+} from "@/features/study/study.repository";
+import type { TypedSupabaseClient } from "@/features/supabase/client";
+import type { Json } from "@/features/supabase/database.types";
+import {
+  enqueueCloudMutation,
+  getCloudSnapshot,
+  updateCloudSnapshot,
+} from "@/features/supabase/sync.service";
+import { getVocabularyStoreSnapshot } from "@/features/vocabulary/vocabulary.loader";
+
+function createSessionId(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function shuffleArray<T>(items: readonly T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const a = copy[i];
+    const b = copy[j];
+    if (a !== undefined && b !== undefined) {
+      copy[i] = b;
+      copy[j] = a;
+    }
+  }
+  return copy;
+}
+
+function upsertActivity(
+  activities: LearningActivity[],
+  delta: { wordsCount: number; xpEarned: number; sessionsCount: number },
+  todayKey: string,
+): LearningActivity[] {
+  const idx = activities.findIndex((a) => a.dateKey === todayKey);
+  if (idx === -1) {
+    return [
+      {
+        dateKey: todayKey,
+        wordsCount: delta.wordsCount,
+        xpEarned: delta.xpEarned,
+        sessionsCount: delta.sessionsCount,
+      },
+      ...activities,
+    ];
+  }
+  return activities.map((item, i) =>
+    i === idx
+      ? {
+          ...item,
+          wordsCount: item.wordsCount + delta.wordsCount,
+          xpEarned: item.xpEarned + delta.xpEarned,
+          sessionsCount: item.sessionsCount + delta.sessionsCount,
+        }
+      : item,
+  );
+}
+
+function getSourceEntries(source: FlashcardSourceType, now: Date = new Date()): VocabularyEntry[] {
+  const store = getVocabularyStoreSnapshot();
+  if (store.status !== "ready") return [];
+  const snap = getCloudSnapshot();
+
+  switch (source) {
+    case "all":
+      return [...store.entries];
+    case "A1":
+      return [...(store.indexes.byLevel.get("A1") ?? [])];
+    case "A2":
+      return [...(store.indexes.byLevel.get("A2") ?? [])];
+    case "B1":
+      return [...(store.indexes.byLevel.get("B1") ?? [])];
+    case "TOEIC":
+      return [...store.indexes.toeicCollection];
+    case "saved":
+      return store.entries.filter((e) => Boolean(snap.notebookRecords[e.id]));
+    case "unlearned":
+      return store.entries.filter((e) => {
+        const rec = snap.learningRecords[e.id];
+        return !rec || (rec.reviewCount === 0 && rec.correctCount === 0);
+      });
+    case "due":
+      return store.entries.filter((e) => {
+        const rec = snap.learningRecords[e.id];
+        return Boolean(rec && isLearningRecordDue(rec, now));
+      });
+    case "incorrect":
+      return store.entries.filter((e) => {
+        const rec = snap.learningRecords[e.id];
+        return Boolean(rec && rec.incorrectCount > 0);
+      });
+    default:
+      return [...store.entries];
+  }
+}
+
+const DECK_SOURCE_MAP: Record<string, { source: FlashcardSourceType; title: string }> = {
+  "deck-all": { source: "all", title: "Toàn bộ kho từ vựng" },
+  "deck-a1": { source: "A1", title: "Nền tảng A1" },
+  "deck-a2": { source: "A2", title: "Giao tiếp A2" },
+  "deck-b1": { source: "B1", title: "Trung cấp B1" },
+  "deck-toeic": { source: "TOEIC", title: "Bộ sưu tập TOEIC" },
+  "deck-saved": { source: "saved", title: "Từ vựng đã lưu" },
+  "deck-unlearned": { source: "unlearned", title: "Từ mới chưa học" },
+  "deck-due": { source: "due", title: "Từ đến hạn ôn tập" },
+  "deck-incorrect": { source: "incorrect", title: "Từ cần củng cố" },
+};
+
+export function createSupabaseStudyRepository(
+  getClient: () => TypedSupabaseClient | null,
+): StudyRepository {
+  function persistSessionCreate(session: StudySession) {
+    void enqueueCloudMutation(getClient(), {
+      id: `session-create-${session.id}`,
+      kind: "upsert",
+      description: `Tạo phiên học "${session.title}"`,
+      run: async (client, userId) => {
+        const { error } = await client.from("study_sessions").upsert({
+          id: session.id,
+          user_id: userId,
+          session_type: session.kind,
+          source: session.source,
+          vocabulary_ids: session.itemIds,
+          current_position: session.currentIndex,
+          status: session.completedAt ? "completed" : "active",
+          started_at: session.startedAt,
+          completed_at: session.completedAt,
+          session_state: {
+            deckId: session.deckId,
+            title: session.title,
+            completedItemIds: session.completedItemIds,
+            rememberedIds: session.rememberedIds,
+            reviewAgainIds: session.reviewAgainIds,
+            ratingsByWordId: session.ratingsByWordId,
+            rewardClaimed: session.rewardClaimed,
+          } as unknown as Json,
+        });
+        if (error) throw error;
+      },
+    });
+  }
+
+  return {
+    getDecks(): FlashcardDeck[] {
+      const store = getVocabularyStoreSnapshot();
+      const snap = getCloudSnapshot();
+      const now = new Date();
+      const size = Math.min(20, Math.max(5, snap.preferences.dailyNewWordsGoal));
+
+      const makeDeck = (
+        id: string,
+        source: FlashcardSourceType,
+        title: string,
+        subtitle: string,
+        level: FlashcardDeck["level"],
+        pool: readonly VocabularyEntry[],
+      ): FlashcardDeck => ({
+        id,
+        source,
+        title,
+        subtitle,
+        level,
+        totalAvailable: pool.length,
+        wordIds: pool.slice(0, size).map((e) => e.id),
+      });
+
+      const a1 = store.indexes.byLevel.get("A1") ?? [];
+      const a2 = store.indexes.byLevel.get("A2") ?? [];
+      const b1 = store.indexes.byLevel.get("B1") ?? [];
+      const toeic = store.indexes.toeicCollection;
+      const saved = store.entries.filter((e) => Boolean(snap.notebookRecords[e.id]));
+      const unlearned = store.entries.filter((e) => {
+        const rec = snap.learningRecords[e.id];
+        return !rec || (rec.reviewCount === 0 && rec.correctCount === 0);
+      });
+      const due = store.entries.filter((e) => {
+        const rec = snap.learningRecords[e.id];
+        return Boolean(rec && isLearningRecordDue(rec, now));
+      });
+      const incorrect = store.entries.filter((e) => {
+        const rec = snap.learningRecords[e.id];
+        return Boolean(rec && rec.incorrectCount > 0);
+      });
+
+      return [
+        makeDeck("deck-a1", "A1", "Nền tảng A1", `Cấp độ A1 · ${a1.length} từ`, "A1", a1),
+        makeDeck("deck-a2", "A2", "Giao tiếp A2", `Cấp độ A2 · ${a2.length} từ`, "A2", a2),
+        makeDeck("deck-b1", "B1", "Trung cấp B1", `Cấp độ B1 · ${b1.length} từ`, "B1", b1),
+        makeDeck("deck-toeic", "TOEIC", "Bộ sưu tập TOEIC", `TOEIC · ${toeic.length} từ`, "TOEIC", toeic),
+        makeDeck("deck-unlearned", "unlearned", "Từ mới chưa học", `${unlearned.length} từ chưa học`, "all", unlearned),
+        makeDeck("deck-due", "due", "Từ đến hạn ôn tập", `${due.length} từ đến hạn`, "all", due),
+        makeDeck("deck-saved", "saved", "Từ đã lưu trong sổ tay", `${saved.length} từ đã lưu`, "all", saved),
+        makeDeck("deck-incorrect", "incorrect", "Từ cần củng cố", `${incorrect.length} từ sai`, "all", incorrect),
+        makeDeck("deck-all", "all", "Toàn bộ kho từ vựng", `${store.entries.length} từ VocabUp`, "all", store.entries),
+      ];
+    },
+
+    getActiveSession(): StudySession | null {
+      return getCloudSnapshot().activeFlashcardSession;
+    },
+
+    startFlashcardSession(deckId: string, options: StartFlashcardOptions = {}): StudySession {
+      const mapped = DECK_SOURCE_MAP[deckId] ?? { source: "all" as FlashcardSourceType, title: "Bộ thẻ học từ" };
+      return this.startSourceSession(mapped.source, { ...options, title: mapped.title });
+    },
+
+    startSourceSession(
+      source: FlashcardSourceType,
+      options: StartFlashcardOptions & { title?: string } = {},
+    ): StudySession {
+      const now = new Date();
+      const entries = getSourceEntries(source, now);
+      const size = Math.max(1, Math.min(50, options.size ?? 10));
+      const ordered = options.shuffle ? shuffleArray(entries) : entries;
+      const itemIds = ordered.slice(0, size).map((e) => e.id);
+      const meta = Object.values(DECK_SOURCE_MAP).find((d) => d.source === source);
+
+      const session: StudySession = {
+        id: createSessionId(`fc-${source}`),
+        kind: "flashcard",
+        deckId: `deck-${source}`,
+        source,
+        title: options.title ?? meta?.title ?? "Phiên học Flashcard",
+        itemIds,
+        completedItemIds: [],
+        rememberedIds: [],
+        reviewAgainIds: [],
+        ratingsByWordId: {},
+        currentIndex: 0,
+        rewardClaimed: false,
+        startedAt: now.toISOString(),
+        completedAt: null,
+      };
+
+      updateCloudSnapshot((prev) => ({ ...prev, activeFlashcardSession: session }));
+      persistSessionCreate(session);
+      return session;
+    },
+
+    startCustomFlashcardSession(
+      wordIds: string[],
+      title = "Phiên học tùy chọn",
+      options: StartFlashcardOptions = {},
+    ): StudySession {
+      const store = getVocabularyStoreSnapshot();
+      const resolvedIds: string[] = [];
+      const seen = new Set<string>();
+      for (const rawId of wordIds) {
+        const mapped = store.indexes.byId.has(rawId) ? rawId : mapLegacyWordId(rawId);
+        if ((store.status !== "ready" || store.indexes.byId.has(mapped)) && !seen.has(mapped)) {
+          seen.add(mapped);
+          resolvedIds.push(mapped);
+        }
+      }
+
+      const ordered = options.shuffle ? shuffleArray(resolvedIds) : resolvedIds;
+      const itemIds = options.size ? ordered.slice(0, options.size) : ordered;
+
+      const session: StudySession = {
+        id: createSessionId("fc-custom"),
+        kind: "flashcard",
+        deckId: "custom",
+        source: "custom",
+        title,
+        itemIds,
+        completedItemIds: [],
+        rememberedIds: [],
+        reviewAgainIds: [],
+        ratingsByWordId: {},
+        currentIndex: 0,
+        rewardClaimed: false,
+        startedAt: new Date().toISOString(),
+        completedAt: null,
+      };
+
+      updateCloudSnapshot((prev) => ({ ...prev, activeFlashcardSession: session }));
+      persistSessionCreate(session);
+      return session;
+    },
+
+    recordCardRating(sessionId: string, wordId: string, rating: ReviewRating): StudySession | null {
+      const snap = getCloudSnapshot();
+      const current = snap.activeFlashcardSession;
+      if (!current || current.id !== sessionId || !current.itemIds.includes(wordId)) return null;
+
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const todayKey = getLocalDateKey(now);
+      const isRemembered = rating !== "again";
+      const completedItemIds = current.completedItemIds.includes(wordId)
+        ? current.completedItemIds
+        : [...current.completedItemIds, wordId];
+      const rememberedIds = isRemembered
+        ? current.rememberedIds.includes(wordId)
+          ? current.rememberedIds
+          : [...current.rememberedIds, wordId]
+        : current.rememberedIds.filter((id) => id !== wordId);
+      const reviewAgainIds = !isRemembered
+        ? current.reviewAgainIds.includes(wordId)
+          ? current.reviewAgainIds
+          : [...current.reviewAgainIds, wordId]
+        : current.reviewAgainIds.filter((id) => id !== wordId);
+
+      const pos = current.itemIds.indexOf(wordId);
+      const nextSession: StudySession = {
+        ...current,
+        completedItemIds,
+        rememberedIds,
+        reviewAgainIds,
+        ratingsByWordId: { ...current.ratingsByWordId, [wordId]: rating },
+        currentIndex: Math.min(current.itemIds.length - 1, Math.max(0, pos + 1)),
+      };
+
+      const existingRecord =
+        snap.learningRecords[wordId] ?? createEmptyLearningRecord(wordId, snap.userId);
+      const isNewWord = existingRecord.reviewCount === 0 && existingRecord.correctCount === 0;
+      const scheduled = scheduleLearningReview(existingRecord, rating, now);
+      const eventId = createSessionId(`ev-fc-${wordId}`);
+
+      const event: ReviewEvent = {
+        id: eventId,
+        wordId,
+        rating,
+        previousStatus: existingRecord.status,
+        nextStatus: scheduled.record.status,
+        reviewedAt: nowIso,
+        nextReviewAt: scheduled.record.nextReviewAt ?? nowIso,
+        intervalDays: scheduled.record.intervalDays,
+      };
+
+      updateCloudSnapshot((prev) => ({
+        ...prev,
+        activeFlashcardSession: nextSession,
+        learningRecords: { ...prev.learningRecords, [wordId]: scheduled.record },
+        reviewEvents: [event, ...prev.reviewEvents].slice(0, 100),
+      }));
+
+      void enqueueCloudMutation(getClient(), {
+        id: `fc-rate-${eventId}`,
+        kind: "rpc",
+        description: `Lưu đánh giá flashcard "${wordId}"`,
+        run: async (client, userId) => {
+          const { error: rpcErr } = await client.rpc("record_learning_review_tx", {
+            p_event_id: eventId,
+            p_vocabulary_id: wordId,
+            p_meaning_id: null,
+            p_event_type: "flashcard",
+            p_rating: rating,
+            p_status: scheduled.record.status,
+            p_first_studied_at: scheduled.record.firstStudiedAt ?? nowIso,
+            p_last_reviewed_at: nowIso,
+            p_next_review_at: scheduled.record.nextReviewAt ?? nowIso,
+            p_review_count: scheduled.record.reviewCount,
+            p_correct_count: scheduled.record.correctCount,
+            p_incorrect_count: scheduled.record.incorrectCount,
+            p_interval_days: scheduled.record.intervalDays,
+            p_consecutive_successes: scheduled.record.consecutiveSuccesses,
+            p_xp_earned: 0,
+            p_activity_date: todayKey,
+            p_is_new_word: isNewWord,
+            p_metadata: { sessionId, logTitle: `Flashcard "${wordId}" (${rating})` },
+          });
+          if (rpcErr) throw rpcErr;
+
+          await client
+            .from("study_sessions")
+            .update({
+              current_position: nextSession.currentIndex,
+              session_state: {
+                deckId: nextSession.deckId,
+                title: nextSession.title,
+                completedItemIds: nextSession.completedItemIds,
+                rememberedIds: nextSession.rememberedIds,
+                reviewAgainIds: nextSession.reviewAgainIds,
+                ratingsByWordId: nextSession.ratingsByWordId,
+                rewardClaimed: nextSession.rewardClaimed,
+              } as unknown as Json,
+            })
+            .eq("id", sessionId)
+            .eq("user_id", userId);
+        },
+      });
+
+      return nextSession;
+    },
+
+    recordCardResult(sessionId: string, wordId: string, outcome: "remembered" | "again"): StudySession | null {
+      return this.recordCardRating(sessionId, wordId, outcome === "remembered" ? "good" : "again");
+    },
+
+    shuffleSessionCards(sessionId: string): StudySession | null {
+      const current = getCloudSnapshot().activeFlashcardSession;
+      if (!current || current.id !== sessionId || current.itemIds.length <= 1) return null;
+      const updated: StudySession = {
+        ...current,
+        itemIds: shuffleArray(current.itemIds),
+        currentIndex: 0,
+      };
+      updateCloudSnapshot((prev) => ({ ...prev, activeFlashcardSession: updated }));
+      return updated;
+    },
+
+    moveSessionIndex(sessionId: string, nextIndex: number): StudySession | null {
+      const current = getCloudSnapshot().activeFlashcardSession;
+      if (!current || current.id !== sessionId || current.itemIds.length === 0) return null;
+      const clamped = Math.min(current.itemIds.length - 1, Math.max(0, nextIndex));
+      const updated: StudySession = { ...current, currentIndex: clamped };
+      updateCloudSnapshot((prev) => ({ ...prev, activeFlashcardSession: updated }));
+      return updated;
+    },
+
+    completeFlashcardSession(sessionId: string): FlashcardCompletionResult | null {
+      const snap = getCloudSnapshot();
+      const current = snap.activeFlashcardSession;
+      if (!current || current.id !== sessionId) return null;
+
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const todayKey = getLocalDateKey(now);
+      const alreadyClaimed = current.rewardClaimed || snap.completedSessionIds.includes(sessionId);
+      const xpAwarded = calculateFlashcardSessionXp(current.rememberedIds.length, alreadyClaimed);
+
+      const completedSession: StudySession = {
+        ...current,
+        completedAt: current.completedAt ?? nowIso,
+        rewardClaimed: current.rewardClaimed || xpAwarded > 0,
+      };
+
+      if (!alreadyClaimed) {
+        const logEntry: ActivityLogEntry = {
+          id: createSessionId("log-fc"),
+          kind: "flashcard",
+          title: `Hoàn thành Flashcard "${current.title}" (${current.rememberedIds.length}/${current.itemIds.length})`,
+          xpEarned: xpAwarded,
+          wordsCount: current.rememberedIds.length,
+          createdAt: nowIso,
+        };
+
+        updateCloudSnapshot((prev) => ({
+          ...prev,
+          activeFlashcardSession: completedSession,
+          completedSessionIds: [...prev.completedSessionIds, sessionId],
+          studySessionHistory: [completedSession, ...prev.studySessionHistory].slice(0, 30),
+          activities:
+            xpAwarded > 0
+              ? upsertActivity(
+                  prev.activities,
+                  { wordsCount: current.rememberedIds.length, xpEarned: xpAwarded, sessionsCount: 1 },
+                  todayKey,
+                )
+              : prev.activities,
+          activityLogs: xpAwarded > 0 ? [logEntry, ...prev.activityLogs].slice(0, 50) : prev.activityLogs,
+        }));
+
+        const durationSeconds = Math.max(
+          1,
+          Math.round((now.getTime() - new Date(current.startedAt).getTime()) / 1000),
+        );
+
+        void enqueueCloudMutation(getClient(), {
+          id: `fc-complete-${sessionId}`,
+          kind: "rpc",
+          description: `Hoàn thành phiên "${current.title}"`,
+          run: async (client) => {
+            const { error } = await client.rpc("complete_study_session_tx", {
+              p_session_id: sessionId,
+              p_event_id: `ev-session-${sessionId}`,
+              p_xp_earned: xpAwarded,
+              p_words_count: current.rememberedIds.length,
+              p_duration_seconds: durationSeconds,
+              p_activity_date: todayKey,
+              p_session_state: {
+                deckId: completedSession.deckId,
+                title: completedSession.title,
+                completedItemIds: completedSession.completedItemIds,
+                rememberedIds: completedSession.rememberedIds,
+                reviewAgainIds: completedSession.reviewAgainIds,
+                ratingsByWordId: completedSession.ratingsByWordId,
+                rewardClaimed: completedSession.rewardClaimed,
+                logTitle: logEntry.title,
+              } as unknown as Json,
+            });
+            if (error) throw error;
+          },
+        });
+      }
+
+      return {
+        session: completedSession,
+        xpAwarded,
+        alreadyClaimed,
+      };
+    },
+
+    clearActiveSession(): void {
+      updateCloudSnapshot((prev) => ({ ...prev, activeFlashcardSession: null }));
+    },
+
+    getStudySessionHistory(limit = 20): StudySession[] {
+      return getCloudSnapshot().studySessionHistory.slice(0, limit);
+    },
+
+    getDueQueue(now: Date = new Date()): VocabularyWithProgress[] {
+      const store = getVocabularyStoreSnapshot();
+      if (store.status !== "ready") return [];
+      const snap = getCloudSnapshot();
+      const items: VocabularyWithProgress[] = [];
+
+      for (const [vocabId, rec] of Object.entries(snap.learningRecords)) {
+        if (!isLearningRecordDue(rec, now)) continue;
+        const entry = store.indexes.byId.get(vocabId);
+        if (!entry) continue;
+        const nb = snap.notebookRecords[vocabId] ?? null;
+        items.push({ entry, progress: toWordProgress(rec, Boolean(nb), now), notebook: nb });
+      }
+
+      return items.sort((a, b) => {
+        const tA = a.progress.nextReviewAt ? new Date(a.progress.nextReviewAt).getTime() : 0;
+        const tB = b.progress.nextReviewAt ? new Date(b.progress.nextReviewAt).getTime() : 0;
+        return tA - tB;
+      });
+    },
+
+    getUpcomingReviewWords(now: Date = new Date()): VocabularyWithProgress[] {
+      const store = getVocabularyStoreSnapshot();
+      if (store.status !== "ready") return [];
+      const snap = getCloudSnapshot();
+      const items: VocabularyWithProgress[] = [];
+
+      for (const [vocabId, rec] of Object.entries(snap.learningRecords)) {
+        if (rec.status === "new" || isLearningRecordDue(rec, now)) continue;
+        const entry = store.indexes.byId.get(vocabId);
+        if (!entry) continue;
+        const nb = snap.notebookRecords[vocabId] ?? null;
+        items.push({ entry, progress: toWordProgress(rec, Boolean(nb), now), notebook: nb });
+      }
+      return items;
+    },
+
+    submitReview(wordId: string, rating: ReviewRating, now: Date = new Date()): ReviewSubmissionResult | null {
+      const store = getVocabularyStoreSnapshot();
+      const resolvedId = store.indexes.byId.has(wordId) ? wordId : mapLegacyWordId(wordId);
+      const entry = store.indexes.byId.get(resolvedId);
+      if (!entry) return null;
+
+      const snap = getCloudSnapshot();
+      const existingRecord =
+        snap.learningRecords[resolvedId] ?? createEmptyLearningRecord(resolvedId, snap.userId);
+      const isNewWord = existingRecord.reviewCount === 0 && existingRecord.correctCount === 0;
+      const scheduled = scheduleLearningReview(existingRecord, rating, now);
+      const nowIso = now.toISOString();
+      const todayKey = getLocalDateKey(now);
+      const eventId = createSessionId(`ev-rev-${resolvedId}`);
+
+      const event: ReviewEvent = {
+        id: eventId,
+        wordId: resolvedId,
+        rating,
+        previousStatus: existingRecord.status,
+        nextStatus: scheduled.record.status,
+        reviewedAt: nowIso,
+        nextReviewAt: scheduled.record.nextReviewAt ?? nowIso,
+        intervalDays: scheduled.record.intervalDays,
+      };
+
+      const logEntry: ActivityLogEntry = {
+        id: eventId,
+        kind: "review",
+        title: `Ôn từ "${entry.word}" (${rating.toUpperCase()} · hẹn lại ${scheduled.intervalLabel})`,
+        xpEarned: scheduled.xpEarned,
+        wordsCount: 1,
+        createdAt: nowIso,
+      };
+
+      updateCloudSnapshot((prev) => ({
+        ...prev,
+        learningRecords: { ...prev.learningRecords, [resolvedId]: scheduled.record },
+        reviewEvents: [event, ...prev.reviewEvents].slice(0, 100),
+        activities: upsertActivity(
+          prev.activities,
+          { wordsCount: 1, xpEarned: scheduled.xpEarned, sessionsCount: 0 },
+          todayKey,
+        ),
+        activityLogs: [logEntry, ...prev.activityLogs].slice(0, 50),
+      }));
+
+      void enqueueCloudMutation(getClient(), {
+        id: eventId,
+        kind: "rpc",
+        description: `Ôn tập từ "${entry.word}"`,
+        run: async (client) => {
+          const { error } = await client.rpc("record_learning_review_tx", {
+            p_event_id: eventId,
+            p_vocabulary_id: resolvedId,
+            p_meaning_id: entry.meanings[0]?.id ?? null,
+            p_event_type: "review",
+            p_rating: rating,
+            p_status: scheduled.record.status,
+            p_first_studied_at: scheduled.record.firstStudiedAt ?? nowIso,
+            p_last_reviewed_at: nowIso,
+            p_next_review_at: scheduled.record.nextReviewAt ?? nowIso,
+            p_review_count: scheduled.record.reviewCount,
+            p_correct_count: scheduled.record.correctCount,
+            p_incorrect_count: scheduled.record.incorrectCount,
+            p_interval_days: scheduled.record.intervalDays,
+            p_consecutive_successes: scheduled.record.consecutiveSuccesses,
+            p_xp_earned: scheduled.xpEarned,
+            p_activity_date: todayKey,
+            p_is_new_word: isNewWord,
+            p_metadata: { logTitle: logEntry.title },
+          });
+          if (error) throw error;
+        },
+      });
+
+      return {
+        event,
+        progress: toWordProgress(
+          scheduled.record,
+          Boolean(snap.notebookRecords[resolvedId]),
+          now,
+        ),
+        xpEarned: scheduled.xpEarned,
+        intervalLabel: scheduled.intervalLabel,
+      };
+    },
+
+    getRecentReviewEvents(limit = 10): ReviewEvent[] {
+      return getCloudSnapshot().reviewEvents.slice(0, limit);
+    },
+
+    completeQuickDashboardLesson(
+      lessonId: string,
+      wordIds: string[],
+      xpReward: number,
+    ): { xpAwarded: number; alreadyCompleted: boolean } {
+      const todayKey = getLocalDateKey();
+      const sessionKey = `${lessonId}:${todayKey}`;
+      const snap = getCloudSnapshot();
+      if (snap.completedSessionIds.includes(sessionKey)) {
+        return { xpAwarded: 0, alreadyCompleted: true };
+      }
+
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const nextRecords: Record<string, LearningRecord> = { ...snap.learningRecords };
+      for (const id of wordIds) {
+        const existing = nextRecords[id] ?? createEmptyLearningRecord(id, snap.userId);
+        const scheduled = scheduleLearningReview(existing, "good", now);
+        nextRecords[id] = scheduled.record;
+      }
+
+      const logEntry: ActivityLogEntry = {
+        id: `ev-${sessionKey}`,
+        kind: "lesson",
+        title: `Hoàn thành bài học nhanh (${wordIds.length} từ)`,
+        xpEarned: xpReward,
+        wordsCount: wordIds.length,
+        createdAt: nowIso,
+      };
+
+      updateCloudSnapshot((prev) => ({
+        ...prev,
+        learningRecords: nextRecords,
+        completedSessionIds: [...prev.completedSessionIds, sessionKey],
+        activities: upsertActivity(
+          prev.activities,
+          { wordsCount: wordIds.length, xpEarned: xpReward, sessionsCount: 1 },
+          todayKey,
+        ),
+        activityLogs: [logEntry, ...prev.activityLogs].slice(0, 50),
+      }));
+
+      void enqueueCloudMutation(getClient(), {
+        id: `lesson-${sessionKey}`,
+        kind: "rpc",
+        description: "Hoàn thành bài học nhanh",
+        run: async (client, userId) => {
+          await client.from("study_sessions").upsert({
+            id: sessionKey,
+            user_id: userId,
+            session_type: "lesson",
+            source: "daily-lesson",
+            vocabulary_ids: wordIds,
+            current_position: wordIds.length,
+            status: "active",
+          });
+
+          const { error } = await client.rpc("complete_study_session_tx", {
+            p_session_id: sessionKey,
+            p_event_id: `ev-${sessionKey}`,
+            p_xp_earned: xpReward,
+            p_words_count: wordIds.length,
+            p_duration_seconds: 60,
+            p_activity_date: todayKey,
+            p_session_state: { logTitle: logEntry.title },
+          });
+          if (error) throw error;
+        },
+      });
+
+      return { xpAwarded: xpReward, alreadyCompleted: false };
+    },
+
+    isSessionCompleted(sessionId: string): boolean {
+      return getCloudSnapshot().completedSessionIds.includes(sessionId);
+    },
+  };
+}

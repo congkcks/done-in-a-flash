@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vocabup.app/schemas/vocabup-vocabulary.schema.json",
+  "title": "VocabUp Vocabulary Master Dataset Schema",
+  "description": "Official fixed JSON schema for the VocabUp English vocabulary master dataset.",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/VocabularyEntry"
+  },
+  "$defs": {
+    "PartOfSpeech": {
+      "type": "string",
+      "enum": [
+        "noun",
+        "verb",
+        "adjective",
+        "adverb",
+        "preposition",
+        "pronoun",
+        "conjunction",
+        "interjection",
+        "other"
+      ]
+    },
+    "ExampleItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sentence", "translation", "highlight"],
+      "properties": {
+        "sentence": {
+          "type": "string",
+          "minLength": 1
+        },
+        "translation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "highlight": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "MeaningItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "meaningVi", "meaningEn", "examples"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^meaning_[0-9]{6}$"
+        },
+        "meaningVi": {
+          "type": "string",
+          "minLength": 1
+        },
+        "meaningEn": {
+          "type": ["string", "null"]
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExampleItem"
+          }
+        }
+      }
+    },
+    "WordFormItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["form", "type"],
+      "properties": {
+        "form": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "VocabularyEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "index",
+        "word",
+        "slug",
+        "pronunciation",
+        "partOfSpeech",
+        "meanings",
+        "wordForms",
+        "collocations",
+        "synonyms",
+        "antonyms",
+        "tags",
+        "level",
+        "source"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^word_[0-9]{6}$"
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "word": {
+          "type": "string",
+          "minLength": 1
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "pronunciation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["ipa", "audioUk", "audioUs"],
+          "properties": {
+            "ipa": {
+              "type": ["string", "null"]
+            },
+            "audioUk": {
+              "type": ["string", "null"]
+            },
+            "audioUs": {
+              "type": ["string", "null"]
+            }
+          }
+        },
+        "partOfSpeech": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/PartOfSpeech"
+          }
+        },
+        "meanings": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/MeaningItem"
+          }
+        },
+        "wordForms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WordFormItem"
+          }
+        },
+        "collocations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "synonyms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "antonyms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "level": {
+          "type": ["string", "null"],
+          "enum": ["A1", "A2", "B1", "TOEIC", null]
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["originalIndex", "originalText", "verified"],
+          "properties": {
+            "originalIndex": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "originalText": {
+              "type": "string",
+              "minLength": 1
+            },
+            "verified": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    }
+  }
+}

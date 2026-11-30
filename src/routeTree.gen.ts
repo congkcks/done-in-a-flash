@@ -10,33 +10,232 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as FlashcardsRouteImport } from './routes/flashcards'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as NotebookRouteImport } from './routes/notebook'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as PlacementTestRouteImport } from './routes/placement-test'
+import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as QuizRouteImport } from './routes/quiz'
+import { Route as RegisterRouteImport } from './routes/register'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ReviewRouteImport } from './routes/review'
+import { Route as StatisticsRouteImport } from './routes/statistics'
+import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
+import { Route as VocabularyIndexRouteImport } from './routes/vocabulary/index'
+import { Route as VocabularyWordIdRouteImport } from './routes/vocabulary/$wordId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FlashcardsRoute = FlashcardsRouteImport.update({
+  id: '/flashcards',
+  path: '/flashcards',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotebookRoute = NotebookRouteImport.update({
+  id: '/notebook',
+  path: '/notebook',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlacementTestRoute = PlacementTestRouteImport.update({
+  id: '/placement-test',
+  path: '/placement-test',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuizRoute = QuizRouteImport.update({
+  id: '/quiz',
+  path: '/quiz',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegisterRoute = RegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReviewRoute = ReviewRouteImport.update({
+  id: '/review',
+  path: '/review',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StatisticsRoute = StatisticsRouteImport.update({
+  id: '/statistics',
+  path: '/statistics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VocabularyIndexRoute = VocabularyIndexRouteImport.update({
+  id: '/vocabulary/',
+  path: '/vocabulary/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VocabularyWordIdRoute = VocabularyWordIdRouteImport.update({
+  id: '/vocabulary/$wordId',
+  path: '/vocabulary/$wordId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRoute
+  '/flashcards': typeof FlashcardsRoute
+  '/login': typeof LoginRoute
+  '/notebook': typeof NotebookRoute
+  '/onboarding': typeof OnboardingRoute
+  '/placement-test': typeof PlacementTestRoute
+  '/profile': typeof ProfileRoute
+  '/quiz': typeof QuizRoute
+  '/register': typeof RegisterRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/review': typeof ReviewRoute
+  '/statistics': typeof StatisticsRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/vocabulary/$wordId': typeof VocabularyWordIdRoute
+  '/vocabulary/': typeof VocabularyIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRoute
+  '/flashcards': typeof FlashcardsRoute
+  '/login': typeof LoginRoute
+  '/notebook': typeof NotebookRoute
+  '/onboarding': typeof OnboardingRoute
+  '/placement-test': typeof PlacementTestRoute
+  '/profile': typeof ProfileRoute
+  '/quiz': typeof QuizRoute
+  '/register': typeof RegisterRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/review': typeof ReviewRoute
+  '/statistics': typeof StatisticsRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/vocabulary/$wordId': typeof VocabularyWordIdRoute
+  '/vocabulary': typeof VocabularyIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRoute
+  '/flashcards': typeof FlashcardsRoute
+  '/login': typeof LoginRoute
+  '/notebook': typeof NotebookRoute
+  '/onboarding': typeof OnboardingRoute
+  '/placement-test': typeof PlacementTestRoute
+  '/profile': typeof ProfileRoute
+  '/quiz': typeof QuizRoute
+  '/register': typeof RegisterRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/review': typeof ReviewRoute
+  '/statistics': typeof StatisticsRoute
+  '/auth/callback': typeof AuthCallbackRoute
+  '/vocabulary/$wordId': typeof VocabularyWordIdRoute
+  '/vocabulary/': typeof VocabularyIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/dashboard'
+    | '/flashcards'
+    | '/login'
+    | '/notebook'
+    | '/onboarding'
+    | '/placement-test'
+    | '/profile'
+    | '/quiz'
+    | '/register'
+    | '/reset-password'
+    | '/review'
+    | '/statistics'
+    | '/auth/callback'
+    | '/vocabulary/$wordId'
+    | '/vocabulary/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/dashboard'
+    | '/flashcards'
+    | '/login'
+    | '/notebook'
+    | '/onboarding'
+    | '/placement-test'
+    | '/profile'
+    | '/quiz'
+    | '/register'
+    | '/reset-password'
+    | '/review'
+    | '/statistics'
+    | '/auth/callback'
+    | '/vocabulary/$wordId'
+    | '/vocabulary'
+  id:
+    | '__root__'
+    | '/'
+    | '/dashboard'
+    | '/flashcards'
+    | '/login'
+    | '/notebook'
+    | '/onboarding'
+    | '/placement-test'
+    | '/profile'
+    | '/quiz'
+    | '/register'
+    | '/reset-password'
+    | '/review'
+    | '/statistics'
+    | '/auth/callback'
+    | '/vocabulary/$wordId'
+    | '/vocabulary/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DashboardRoute: typeof DashboardRoute
+  FlashcardsRoute: typeof FlashcardsRoute
+  LoginRoute: typeof LoginRoute
+  NotebookRoute: typeof NotebookRoute
+  OnboardingRoute: typeof OnboardingRoute
+  PlacementTestRoute: typeof PlacementTestRoute
+  ProfileRoute: typeof ProfileRoute
+  QuizRoute: typeof QuizRoute
+  RegisterRoute: typeof RegisterRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
+  ReviewRoute: typeof ReviewRoute
+  StatisticsRoute: typeof StatisticsRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
+  VocabularyWordIdRoute: typeof VocabularyWordIdRoute
+  VocabularyIndexRoute: typeof VocabularyIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +247,131 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/flashcards': {
+      id: '/flashcards'
+      path: '/flashcards'
+      fullPath: '/flashcards'
+      preLoaderRoute: typeof FlashcardsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notebook': {
+      id: '/notebook'
+      path: '/notebook'
+      fullPath: '/notebook'
+      preLoaderRoute: typeof NotebookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/placement-test': {
+      id: '/placement-test'
+      path: '/placement-test'
+      fullPath: '/placement-test'
+      preLoaderRoute: typeof PlacementTestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quiz': {
+      id: '/quiz'
+      path: '/quiz'
+      fullPath: '/quiz'
+      preLoaderRoute: typeof QuizRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/register': {
+      id: '/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/review': {
+      id: '/review'
+      path: '/review'
+      fullPath: '/review'
+      preLoaderRoute: typeof ReviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/statistics': {
+      id: '/statistics'
+      path: '/statistics'
+      fullPath: '/statistics'
+      preLoaderRoute: typeof StatisticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vocabulary/': {
+      id: '/vocabulary/'
+      path: '/vocabulary'
+      fullPath: '/vocabulary/'
+      preLoaderRoute: typeof VocabularyIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vocabulary/$wordId': {
+      id: '/vocabulary/$wordId'
+      path: '/vocabulary/$wordId'
+      fullPath: '/vocabulary/$wordId'
+      preLoaderRoute: typeof VocabularyWordIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DashboardRoute: DashboardRoute,
+  FlashcardsRoute: FlashcardsRoute,
+  LoginRoute: LoginRoute,
+  NotebookRoute: NotebookRoute,
+  OnboardingRoute: OnboardingRoute,
+  PlacementTestRoute: PlacementTestRoute,
+  ProfileRoute: ProfileRoute,
+  QuizRoute: QuizRoute,
+  RegisterRoute: RegisterRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
+  ReviewRoute: ReviewRoute,
+  StatisticsRoute: StatisticsRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
+  VocabularyWordIdRoute: VocabularyWordIdRoute,
+  VocabularyIndexRoute: VocabularyIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
