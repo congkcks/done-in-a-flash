@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   BarChart3,
-  BookOpenCheck,
   Bookmark,
   ClipboardCheck,
   Cloud,
@@ -18,6 +17,7 @@ import {
   UserCog,
 } from "lucide-react";
 
+import { VocabUpLogo } from "@/components/brand/VocabUpBrand";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -150,12 +150,10 @@ function AppShellInner({ children, notice }: { children: ReactNode; notice?: str
       <aside className="dashboard-sidebar" aria-label="Điều hướng chính">
         <Link
           to="/"
-          className="mb-8 flex items-center gap-3 px-3 text-sidebar-foreground no-underline"
+          className="mb-8 flex items-center px-3 text-sidebar-foreground no-underline"
+          aria-label="VocabUp — Trang chủ"
         >
-          <span className="flex size-10 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-            <BookOpenCheck className="size-5" aria-hidden="true" />
-          </span>
-          <span className="font-display text-xl font-bold">VocabUp</span>
+          <VocabUpLogo size="md" tone="dark" />
         </Link>
 
         <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/55">
@@ -241,6 +239,22 @@ function AppShellInner({ children, notice }: { children: ReactNode; notice?: str
           )}
         </div>
       </aside>
+
+      <header className="mobile-dashboard-header">
+        <Link to="/" className="flex items-center no-underline" aria-label="VocabUp — Trang chủ">
+          <VocabUpLogo size="sm" tone="light" />
+        </Link>
+        <Link
+          to="/profile"
+          className="flex items-center gap-2 rounded-full border border-border bg-background px-2.5 py-1 text-xs font-semibold text-foreground no-underline"
+          aria-label={`Hồ sơ ${overview.learnerName}`}
+        >
+          <span className="flex size-6 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
+            {overview.learnerInitials}
+          </span>
+          <span>Cấp {overview.levelInfo.level}</span>
+        </Link>
+      </header>
 
       <main className="dashboard-content" id="overview">
         <div className="dashboard-main">
@@ -336,7 +350,9 @@ function AppShellInner({ children, notice }: { children: ReactNode; notice?: str
           </SheetTrigger>
           <SheetContent side="bottom" className="rounded-t-2xl pb-8">
             <SheetHeader className="text-left">
-              <SheetTitle className="font-display text-lg">Điều hướng VocabUp</SheetTitle>
+              <SheetTitle className="flex items-center text-left">
+                <VocabUpLogo size="sm" tone="light" />
+              </SheetTitle>
               <SheetDescription>
                 Mục tiêu hôm nay: {overview.dailyGoal.completedWords}/
                 {overview.dailyGoal.targetWords} từ · Cấp {overview.levelInfo.level}

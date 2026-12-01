@@ -77,20 +77,29 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
-    // Replace these placeholders with the app's name and description when first building the app.
-    // Each content route, / included, must still set its own head(). Never add og:image or
-    // twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "VocabUp — Học từ vựng mỗi ngày" },
       { name: "description", content: "Lộ trình học từ vựng tiếng Anh dành riêng cho bạn." },
-      { name: "author", content: "Lovable" },
+      { name: "theme-color", content: "#244B3B" },
+      { name: "msapplication-TileColor", content: "#244B3B" },
+      { name: "application-name", content: "VocabUp" },
+      { name: "apple-mobile-web-app-title", content: "VocabUp" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "author", content: "VocabUp" },
+      { property: "og:site_name", content: "VocabUp" },
       { property: "og:title", content: "VocabUp — Học từ vựng mỗi ngày" },
       { property: "og:description", content: "Lộ trình học từ vựng tiếng Anh dành riêng cho bạn." },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: "/brand/vocabup-og.png" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "VocabUp — Hành trình chinh phục từ vựng tiếng Anh A1 đến TOEIC" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:title", content: "VocabUp — Học từ vựng mỗi ngày" },
+      { name: "twitter:description", content: "Lộ trình học từ vựng tiếng Anh dành riêng cho bạn." },
+      { name: "twitter:image", content: "/brand/vocabup-og.png" },
     ],
     links: [
       {
@@ -103,7 +112,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap",
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/favicon.ico", sizes: "any" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png", sizes: "180x180" },
+      { rel: "manifest", href: "/site.webmanifest" },
     ],
   }),
   shellComponent: RootShell,

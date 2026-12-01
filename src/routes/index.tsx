@@ -30,7 +30,18 @@ export const Route = createFileRoute("/")({
           "Xây dựng vốn từ vựng tiếng Anh bền vững mỗi ngày với Flashcard, bài tập tương tác, Cây tri thức và lộ trình cá nhân hóa.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: "/brand/vocabup-og.png" },
       { name: "twitter:card", content: "summary_large_image" },
+      {
+        name: "twitter:title",
+        content: "VocabUp — Hành trình chinh phục từ vựng tiếng Anh",
+      },
+      {
+        name: "twitter:description",
+        content:
+          "Xây dựng vốn từ vựng tiếng Anh bền vững mỗi ngày với Flashcard, bài tập tương tác, Cây tri thức và lộ trình cá nhân hóa.",
+      },
+      { name: "twitter:image", content: "/brand/vocabup-og.png" },
     ],
   }),
   component: LandingPage,

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Menu, User } from "lucide-react";
 
+import { VocabUpLogo, VocabUpSymbol } from "@/components/brand/VocabUpBrand";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -22,31 +23,7 @@ const NAV_LINKS = [
   { id: "chapter-06", label: "Cây tri thức" },
 ] as const;
 
-export function VocabUpLogoMark({ className = "h-8 w-8" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 40 40"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      aria-hidden="true"
-    >
-      <rect width="40" height="40" rx="10" fill="#204b3b" />
-      <path
-        d="M11 14L20 30L29 14"
-        stroke="#ebfef4"
-        strokeWidth="3.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M20 20C20 14.5 23.8 10.5 28.5 10C28.2 14.8 24.8 18.8 20 20Z"
-        fill="#fdd092"
-      />
-      <circle cx="13.5" cy="11.5" r="2" fill="#beedd7" />
-    </svg>
-  );
-}
+export { VocabUpSymbol as VocabUpLogoMark };
 
 export function Navbar() {
   const { status, user } = useAuth();
@@ -87,9 +64,8 @@ export function Navbar() {
     <header className="fixed top-0 right-0 left-0 z-50 bg-ed-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
       <div className="ed-container flex h-20 items-center justify-between gap-4 lg:gap-space-gutter">
         <div className="flex items-center gap-space-md">
-          <Link to="/" className="flex items-center gap-3 text-ed-primary no-underline">
-            <VocabUpLogoMark className="h-9 w-9 shrink-0" />
-            <span className="ed-headline-sm tracking-tight text-ed-primary font-bold">VocabUp</span>
+          <Link to="/" className="flex items-center no-underline" aria-label="VocabUp — Trang chủ">
+            <VocabUpLogo size="md" tone="light" />
           </Link>
           <span className="hidden xl:inline-block rounded-full bg-ed-surface-container px-3 py-1 ed-label-sm uppercase tracking-widest text-ed-on-surface-variant">
             Hành trình từ vựng
@@ -179,9 +155,8 @@ export function Navbar() {
             className="w-[300px] border-ed-outline-variant/40 bg-ed-surface text-ed-on-surface"
           >
             <SheetHeader>
-              <SheetTitle className="flex items-center gap-2.5 text-left text-ed-primary">
-                <VocabUpLogoMark className="h-8 w-8" />
-                <span>VocabUp</span>
+              <SheetTitle className="flex items-center text-left">
+                <VocabUpLogo size="sm" tone="light" />
               </SheetTitle>
               <SheetDescription className="text-left text-ed-on-surface-variant">
                 Hành trình chinh phục từ vựng tiếng Anh sâu sắc.

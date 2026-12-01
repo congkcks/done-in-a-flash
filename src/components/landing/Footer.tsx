@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { Leaf } from "lucide-react";
 
+import { VocabUpLogo } from "@/components/brand/VocabUpBrand";
+
 export function Footer() {
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
@@ -18,10 +20,9 @@ export function Footer() {
       <div className="ed-container">
         <div className="mb-space-2xl grid grid-cols-1 gap-8 md:grid-cols-12 md:gap-space-gutter">
           <div className="flex flex-col gap-space-md md:col-span-5">
-            <div className="flex items-center gap-space-sm">
-              <span className="ed-headline-md text-ed-surface-bright">VocabUp</span>
-              <span className="h-1.5 w-1.5 rounded-full bg-ed-secondary-fixed" />
-            </div>
+            <Link to="/" className="inline-flex w-fit items-center no-underline" aria-label="VocabUp — Trang chủ">
+              <VocabUpLogo size="md" tone="dark" />
+            </Link>
             <p className="max-w-lg ed-body-md leading-relaxed text-ed-primary-fixed">
               Hệ sinh thái học từ vựng kiến tạo từ chủ nghĩa hiện đại hữu cơ và phong vị xuất bản
               hàn lâm. Trau dồi tư duy ngôn ngữ sâu sắc thông qua nhịp điệu đọc bình thản, bền bỉ

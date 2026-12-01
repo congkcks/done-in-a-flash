@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 
+import { VocabUpSymbol } from "@/components/brand/VocabUpBrand";
 import { Button } from "@/components/ui/button";
 import studyBooks from "@/assets/vocabup-study-books.png";
 
@@ -41,7 +42,7 @@ export function HomePage() {
       <header className="home-header">
         <div className="home-header-inner">
           <Link to="/" className="home-brand" aria-label="VocabUp — Trang chủ" onClick={closeMenu}>
-            <span className="home-brand-mark"><BookOpenCheck aria-hidden="true" /></span>
+            <VocabUpSymbol className="size-8" />
             <span>VocabUp<span className="home-brand-dot">.</span></span>
           </Link>
 
@@ -246,7 +247,7 @@ export function HomePage() {
       <footer className="home-footer">
         <div className="home-footer-main">
           <Link to="/" className="home-brand home-footer-brand" aria-label="VocabUp — Trang chủ">
-            <span className="home-brand-mark"><BookOpenCheck aria-hidden="true" /></span>
+            <VocabUpSymbol className="size-8" tone="dark" />
             <span>VocabUp<span className="home-brand-dot">.</span></span>
           </Link>
           <nav className="home-footer-nav" aria-label="Liên kết cuối trang">

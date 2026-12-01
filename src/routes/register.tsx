@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BookOpenCheck, Check, ChevronRight, MailCheck } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, MailCheck } from "lucide-react";
 
+import { VocabUpLogo } from "@/components/brand/VocabUpBrand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/features/auth/auth-context";
@@ -74,11 +75,8 @@ function RegisterPage() {
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
-        <Link to="/" className="flex items-center gap-2.5 text-foreground no-underline">
-          <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <BookOpenCheck className="size-5" aria-hidden="true" />
-          </span>
-          <span className="font-display text-lg font-bold">VocabUp</span>
+        <Link to="/" className="flex items-center no-underline" aria-label="VocabUp — Trang chủ">
+          <VocabUpLogo size="sm" tone="light" />
         </Link>
         <Button asChild variant="ghost" size="sm">
           <Link to="/">
