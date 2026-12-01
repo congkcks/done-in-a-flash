@@ -30,15 +30,14 @@ import {
 } from "@/components/ui/sheet";
 import { ProtectedRoute, useAuth } from "@/features/auth/auth-context";
 import { useProgressOverview } from "@/features/repositories";
-import { createSupabaseBrowserClient } from "@/features/supabase/client";
 import {
   detectLocalMigrationCandidate,
   dismissLocalMigration,
   flushPendingCloudMutations,
   getCloudSnapshot,
-  migrateLocalProgressToSupabase,
+  migrateLocalProgressToApi,
   type LocalMigrationSummary,
-} from "@/features/supabase/sync.service";
+} from "@/features/api/sync.service";
 
 interface NavItem {
   to:
@@ -80,7 +79,7 @@ function AppShellInner({ children, notice }: { children: ReactNode; notice?: str
   const [migrationMessage, setMigrationMessage] = useState("");
 
   useEffect(() => {
-    if (mode !== "supabase" || !user) {
+    if (mode !== "api" || !user) {
       setMigrationCandidate(null);
       return;
     }
@@ -89,18 +88,12 @@ function AppShellInner({ children, notice }: { children: ReactNode; notice?: str
 
   async function handleImportLocalProgress() {
     if (!user || !migrationCandidate) return;
-    const client = createSupabaseBrowserClient();
-    if (!client) return;
     setMigrating(true);
-    const res = await migrateLocalProgressToSupabase(
-      client,
-      user.id,
-      migrationCandidate.sourceUserId,
-    );
+    const res = await migrateLocalProgressToApi(user.id, migrationCandidate.sourceUserId);
     setMigrating(false);
     if (res.ok) {
       setMigrationCandidate(null);
-      setMigrationMessage(`Đã đồng bộ ${res.migratedWords} mục tiến độ từ trình duyệt lên Supabase.`);
+      setMigrationMessage(`Đã đồng bộ ${res.migratedWords} mục tiến độ từ trình duyệt lên máy chủ.`);
     } else {
       setMigrationMessage(res.error ?? "Lỗi nhập dữ liệu cục bộ.");
     }
@@ -113,12 +106,10 @@ function AppShellInner({ children, notice }: { children: ReactNode; notice?: str
   }
 
   async function handleFlushSync() {
-    const client = createSupabaseBrowserClient();
-    if (!client) return;
-    await flushPendingCloudMutations(client);
+    await flushPendingCloudMutations();
   }
 
-  const cloudSnap = mode === "supabase" ? getCloudSnapshot() : null;
+  const cloudSnap = mode === "api" ? getCloudSnapshot() : null;
 
   const navItems: NavItem[] = [
     { to: "/dashboard", label: "Tổng quan", shortLabel: "Tổng quan", icon: Home },
@@ -200,7 +191,7 @@ function AppShellInner({ children, notice }: { children: ReactNode; notice?: str
             className="h-2 bg-sidebar-foreground/15 [&>div]:bg-sidebar-primary"
           />
           <p className="mt-3 text-xs leading-5 text-sidebar-foreground/65">
-            {mode === "supabase" ? "Đồng bộ Supabase Cloud" : "Chế độ cục bộ (Mock Mode)"}
+            {mode === "api" ? "Đồng bộ Cloud (NestJS + PostgreSQL)" : "Chế độ cục bộ (Mock Mode)"}
           </p>
         </div>
 
@@ -213,7 +204,7 @@ function AppShellInner({ children, notice }: { children: ReactNode; notice?: str
               <p className="truncate text-sm font-semibold">{overview.learnerName}</p>
               <p className="text-xs text-sidebar-foreground/60">
                 Cấp {overview.levelInfo.level} ·{" "}
-                {mode === "supabase" ? "Cloud" : overview.signedIn ? "Đã đăng nhập" : "Khách"}
+                {mode === "api" ? "Cloud" : overview.signedIn ? "Đã đăng nhập" : "Khách"}
               </p>
             </div>
           </Link>
@@ -286,7 +277,7 @@ function AppShellInner({ children, notice }: { children: ReactNode; notice?: str
                   Phát hiện tiến độ học tập cục bộ trên trình duyệt (
                   {migrationCandidate.learningRecordsCount} từ đã học,{" "}
                   {migrationCandidate.notebookCount} từ trong sổ tay). Bạn có muốn nhập vào tài
-                  khoản Supabase không?
+                  khoản Cloud của mình không?
                 </span>
               </div>
               <div className="flex items-center gap-2">

@@ -8,6 +8,8 @@ client_secret*.json
 
 # Dependencies & local build artifacts
 node_modules
+backend/node_modules
+backend/dist
 dist
 dist-ssr
 .output

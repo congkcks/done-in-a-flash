@@ -1,3 +1,9 @@
+import { apiRequest } from "@/features/api/http-client";
+import {
+  enqueueCloudMutation,
+  getCloudSnapshot,
+  updateCloudSnapshot,
+} from "@/features/api/sync.service";
 import { getLocalDateKey } from "@/features/shared/date";
 import {
   calculateFlashcardSessionXp,
@@ -25,13 +31,6 @@ import type {
   StartFlashcardOptions,
   StudyRepository,
 } from "@/features/study/study.repository";
-import type { TypedSupabaseClient } from "@/features/supabase/client";
-import type { Json } from "@/features/supabase/database.types";
-import {
-  enqueueCloudMutation,
-  getCloudSnapshot,
-  updateCloudSnapshot,
-} from "@/features/supabase/sync.service";
 import { getVocabularyStoreSnapshot } from "@/features/vocabulary/vocabulary.loader";
 
 function createSessionId(prefix: string): string {
@@ -125,42 +124,39 @@ const DECK_SOURCE_MAP: Record<string, { source: FlashcardSourceType; title: stri
   "deck-a2": { source: "A2", title: "Giao tiếp A2" },
   "deck-b1": { source: "B1", title: "Trung cấp B1" },
   "deck-toeic": { source: "TOEIC", title: "Bộ sưu tập TOEIC" },
-  "deck-saved": { source: "saved", title: "Từ vựng đã lưu" },
+  "deck-saved": { source: "saved", title: "Từ đã lưu trong sổ tay" },
   "deck-unlearned": { source: "unlearned", title: "Từ mới chưa học" },
   "deck-due": { source: "due", title: "Từ đến hạn ôn tập" },
   "deck-incorrect": { source: "incorrect", title: "Từ cần củng cố" },
 };
 
-export function createSupabaseStudyRepository(
-  getClient: () => TypedSupabaseClient | null,
-): StudyRepository {
+export function createApiStudyRepository(): StudyRepository {
   function persistSessionCreate(session: StudySession) {
-    void enqueueCloudMutation(getClient(), {
+    void enqueueCloudMutation({
       id: `session-create-${session.id}`,
       kind: "upsert",
-      description: `Tạo phiên học "${session.title}"`,
-      run: async (client, userId) => {
-        const { error } = await client.from("study_sessions").upsert({
-          id: session.id,
-          user_id: userId,
-          session_type: session.kind,
-          source: session.source,
-          vocabulary_ids: session.itemIds,
-          current_position: session.currentIndex,
-          status: session.completedAt ? "completed" : "active",
-          started_at: session.startedAt,
-          completed_at: session.completedAt,
-          session_state: {
-            deckId: session.deckId,
-            title: session.title,
-            completedItemIds: session.completedItemIds,
-            rememberedIds: session.rememberedIds,
-            reviewAgainIds: session.reviewAgainIds,
-            ratingsByWordId: session.ratingsByWordId,
-            rewardClaimed: session.rewardClaimed,
-          } as unknown as Json,
+      description: `Khởi tạo phiên "${session.title}"`,
+      run: async () => {
+        await apiRequest("/api/study/sessions", {
+          method: "POST",
+          body: JSON.stringify({
+            id: session.id,
+            sessionType: session.kind,
+            source: session.source,
+            vocabularyIds: session.itemIds,
+            currentPosition: session.currentIndex,
+            status: "active",
+            sessionState: {
+              deckId: session.deckId,
+              title: session.title,
+              completedItemIds: session.completedItemIds,
+              rememberedIds: session.rememberedIds,
+              reviewAgainIds: session.reviewAgainIds,
+              ratingsByWordId: session.ratingsByWordId,
+              rewardClaimed: session.rewardClaimed,
+            },
+          }),
         });
-        if (error) throw error;
       },
     });
   }
@@ -170,7 +166,26 @@ export function createSupabaseStudyRepository(
       const store = getVocabularyStoreSnapshot();
       const snap = getCloudSnapshot();
       const now = new Date();
-      const size = Math.min(20, Math.max(5, snap.preferences.dailyNewWordsGoal));
+      const defaultSize = 10;
+
+      const allEntries = store.entries;
+      const a1Entries = store.indexes.byLevel.get("A1") ?? [];
+      const a2Entries = store.indexes.byLevel.get("A2") ?? [];
+      const b1Entries = store.indexes.byLevel.get("B1") ?? [];
+      const toeicEntries = store.indexes.toeicCollection;
+      const savedEntries = allEntries.filter((e) => Boolean(snap.notebookRecords[e.id]));
+      const unlearnedEntries = allEntries.filter((e) => {
+        const rec = snap.learningRecords[e.id];
+        return !rec || (rec.reviewCount === 0 && rec.correctCount === 0);
+      });
+      const dueEntries = allEntries.filter((e) => {
+        const rec = snap.learningRecords[e.id];
+        return Boolean(rec && isLearningRecordDue(rec, now));
+      });
+      const incorrectEntries = allEntries.filter((e) => {
+        const rec = snap.learningRecords[e.id];
+        return Boolean(rec && rec.incorrectCount > 0);
+      });
 
       const makeDeck = (
         id: string,
@@ -186,37 +201,82 @@ export function createSupabaseStudyRepository(
         subtitle,
         level,
         totalAvailable: pool.length,
-        wordIds: pool.slice(0, size).map((e) => e.id),
-      });
-
-      const a1 = store.indexes.byLevel.get("A1") ?? [];
-      const a2 = store.indexes.byLevel.get("A2") ?? [];
-      const b1 = store.indexes.byLevel.get("B1") ?? [];
-      const toeic = store.indexes.toeicCollection;
-      const saved = store.entries.filter((e) => Boolean(snap.notebookRecords[e.id]));
-      const unlearned = store.entries.filter((e) => {
-        const rec = snap.learningRecords[e.id];
-        return !rec || (rec.reviewCount === 0 && rec.correctCount === 0);
-      });
-      const due = store.entries.filter((e) => {
-        const rec = snap.learningRecords[e.id];
-        return Boolean(rec && isLearningRecordDue(rec, now));
-      });
-      const incorrect = store.entries.filter((e) => {
-        const rec = snap.learningRecords[e.id];
-        return Boolean(rec && rec.incorrectCount > 0);
+        wordIds: pool.slice(0, defaultSize).map((e) => e.id),
       });
 
       return [
-        makeDeck("deck-a1", "A1", "Nền tảng A1", `Cấp độ A1 · ${a1.length} từ`, "A1", a1),
-        makeDeck("deck-a2", "A2", "Giao tiếp A2", `Cấp độ A2 · ${a2.length} từ`, "A2", a2),
-        makeDeck("deck-b1", "B1", "Trung cấp B1", `Cấp độ B1 · ${b1.length} từ`, "B1", b1),
-        makeDeck("deck-toeic", "TOEIC", "Bộ sưu tập TOEIC", `TOEIC · ${toeic.length} từ`, "TOEIC", toeic),
-        makeDeck("deck-unlearned", "unlearned", "Từ mới chưa học", `${unlearned.length} từ chưa học`, "all", unlearned),
-        makeDeck("deck-due", "due", "Từ đến hạn ôn tập", `${due.length} từ đến hạn`, "all", due),
-        makeDeck("deck-saved", "saved", "Từ đã lưu trong sổ tay", `${saved.length} từ đã lưu`, "all", saved),
-        makeDeck("deck-incorrect", "incorrect", "Từ cần củng cố", `${incorrect.length} từ sai`, "all", incorrect),
-        makeDeck("deck-all", "all", "Toàn bộ kho từ vựng", `${store.entries.length} từ VocabUp`, "all", store.entries),
+        makeDeck(
+          "deck-a1",
+          "A1",
+          "Nền tảng A1",
+          `Cấp độ A1 · ${a1Entries.length.toLocaleString("vi-VN")} từ vựng cơ bản`,
+          "A1",
+          a1Entries,
+        ),
+        makeDeck(
+          "deck-a2",
+          "A2",
+          "Giao tiếp A2",
+          `Cấp độ A2 · ${a2Entries.length.toLocaleString("vi-VN")} từ vựng sơ cấp`,
+          "A2",
+          a2Entries,
+        ),
+        makeDeck(
+          "deck-b1",
+          "B1",
+          "Trung cấp B1",
+          `Cấp độ B1 · ${b1Entries.length.toLocaleString("vi-VN")} từ vựng trung cấp`,
+          "B1",
+          b1Entries,
+        ),
+        makeDeck(
+          "deck-toeic",
+          "TOEIC",
+          "Bộ sưu tập TOEIC",
+          `TOEIC công sở · ${toeicEntries.length.toLocaleString("vi-VN")} từ chọn lọc`,
+          "TOEIC",
+          toeicEntries,
+        ),
+        makeDeck(
+          "deck-unlearned",
+          "unlearned",
+          "Từ mới chưa học",
+          `${unlearnedEntries.length.toLocaleString("vi-VN")} từ chưa từng luyện tập`,
+          "all",
+          unlearnedEntries,
+        ),
+        makeDeck(
+          "deck-due",
+          "due",
+          "Từ đến hạn ôn tập",
+          `${dueEntries.length.toLocaleString("vi-VN")} từ cần ôn ngay theo lịch SRS`,
+          "all",
+          dueEntries,
+        ),
+        makeDeck(
+          "deck-saved",
+          "saved",
+          "Từ đã lưu trong sổ tay",
+          `${savedEntries.length.toLocaleString("vi-VN")} từ vựng cá nhân đã đánh dấu`,
+          "all",
+          savedEntries,
+        ),
+        makeDeck(
+          "deck-incorrect",
+          "incorrect",
+          "Từ cần củng cố",
+          `${incorrectEntries.length.toLocaleString("vi-VN")} từ từng trả lời sai`,
+          "all",
+          incorrectEntries,
+        ),
+        makeDeck(
+          "deck-all",
+          "all",
+          "Toàn bộ kho từ vựng",
+          `Tổng hợp ${allEntries.length.toLocaleString("vi-VN")} từ vựng VocabUp`,
+          "all",
+          allEntries,
+        ),
       ];
     },
 
@@ -225,8 +285,14 @@ export function createSupabaseStudyRepository(
     },
 
     startFlashcardSession(deckId: string, options: StartFlashcardOptions = {}): StudySession {
-      const mapped = DECK_SOURCE_MAP[deckId] ?? { source: "all" as FlashcardSourceType, title: "Bộ thẻ học từ" };
-      return this.startSourceSession(mapped.source, { ...options, title: mapped.title });
+      const mapped = DECK_SOURCE_MAP[deckId] ?? {
+        source: "all" as FlashcardSourceType,
+        title: "Bộ thẻ học từ",
+      };
+      return this.startSourceSession(mapped.source, {
+        ...options,
+        title: mapped.title,
+      });
     },
 
     startSourceSession(
@@ -270,9 +336,10 @@ export function createSupabaseStudyRepository(
       const store = getVocabularyStoreSnapshot();
       const resolvedIds: string[] = [];
       const seen = new Set<string>();
+
       for (const rawId of wordIds) {
         const mapped = store.indexes.byId.has(rawId) ? rawId : mapLegacyWordId(rawId);
-        if ((store.status !== "ready" || store.indexes.byId.has(mapped)) && !seen.has(mapped)) {
+        if (store.indexes.byId.has(mapped) && !seen.has(mapped)) {
           seen.add(mapped);
           resolvedIds.push(mapped);
         }
@@ -360,38 +427,45 @@ export function createSupabaseStudyRepository(
         reviewEvents: [event, ...prev.reviewEvents].slice(0, 100),
       }));
 
-      void enqueueCloudMutation(getClient(), {
+      void enqueueCloudMutation({
         id: `fc-rate-${eventId}`,
         kind: "rpc",
         description: `Lưu đánh giá flashcard "${wordId}"`,
-        run: async (client, userId) => {
-          const { error: rpcErr } = await client.rpc("record_learning_review_tx", {
-            p_event_id: eventId,
-            p_vocabulary_id: wordId,
-            p_meaning_id: null,
-            p_event_type: "flashcard",
-            p_rating: rating,
-            p_status: scheduled.record.status,
-            p_first_studied_at: scheduled.record.firstStudiedAt ?? nowIso,
-            p_last_reviewed_at: nowIso,
-            p_next_review_at: scheduled.record.nextReviewAt ?? nowIso,
-            p_review_count: scheduled.record.reviewCount,
-            p_correct_count: scheduled.record.correctCount,
-            p_incorrect_count: scheduled.record.incorrectCount,
-            p_interval_days: scheduled.record.intervalDays,
-            p_consecutive_successes: scheduled.record.consecutiveSuccesses,
-            p_xp_earned: 0,
-            p_activity_date: todayKey,
-            p_is_new_word: isNewWord,
-            p_metadata: { sessionId, logTitle: `Flashcard "${wordId}" (${rating})` },
+        run: async () => {
+          await apiRequest("/api/study/review", {
+            method: "POST",
+            body: JSON.stringify({
+              eventId,
+              vocabularyId: wordId,
+              meaningId: null,
+              eventType: "flashcard",
+              rating,
+              status: scheduled.record.status,
+              firstStudiedAt: scheduled.record.firstStudiedAt ?? nowIso,
+              lastReviewedAt: nowIso,
+              nextReviewAt: scheduled.record.nextReviewAt ?? nowIso,
+              reviewCount: scheduled.record.reviewCount,
+              correctCount: scheduled.record.correctCount,
+              incorrectCount: scheduled.record.incorrectCount,
+              intervalDays: scheduled.record.intervalDays,
+              consecutiveSuccesses: scheduled.record.consecutiveSuccesses,
+              xpEarned: 0,
+              activityDate: todayKey,
+              isNewWord,
+              metadata: { sessionId, logTitle: `Flashcard "${wordId}" (${rating})` },
+            }),
           });
-          if (rpcErr) throw rpcErr;
 
-          await client
-            .from("study_sessions")
-            .update({
-              current_position: nextSession.currentIndex,
-              session_state: {
+          await apiRequest("/api/study/sessions", {
+            method: "POST",
+            body: JSON.stringify({
+              id: sessionId,
+              sessionType: nextSession.kind,
+              source: nextSession.source,
+              vocabularyIds: nextSession.itemIds,
+              currentPosition: nextSession.currentIndex,
+              status: "active",
+              sessionState: {
                 deckId: nextSession.deckId,
                 title: nextSession.title,
                 completedItemIds: nextSession.completedItemIds,
@@ -399,10 +473,9 @@ export function createSupabaseStudyRepository(
                 reviewAgainIds: nextSession.reviewAgainIds,
                 ratingsByWordId: nextSession.ratingsByWordId,
                 rewardClaimed: nextSession.rewardClaimed,
-              } as unknown as Json,
-            })
-            .eq("id", sessionId)
-            .eq("user_id", userId);
+              },
+            }),
+          });
         },
       });
 
@@ -482,30 +555,31 @@ export function createSupabaseStudyRepository(
           Math.round((now.getTime() - new Date(current.startedAt).getTime()) / 1000),
         );
 
-        void enqueueCloudMutation(getClient(), {
+        void enqueueCloudMutation({
           id: `fc-complete-${sessionId}`,
           kind: "rpc",
           description: `Hoàn thành phiên "${current.title}"`,
-          run: async (client) => {
-            const { error } = await client.rpc("complete_study_session_tx", {
-              p_session_id: sessionId,
-              p_event_id: `ev-session-${sessionId}`,
-              p_xp_earned: xpAwarded,
-              p_words_count: current.rememberedIds.length,
-              p_duration_seconds: durationSeconds,
-              p_activity_date: todayKey,
-              p_session_state: {
-                deckId: completedSession.deckId,
-                title: completedSession.title,
-                completedItemIds: completedSession.completedItemIds,
-                rememberedIds: completedSession.rememberedIds,
-                reviewAgainIds: completedSession.reviewAgainIds,
-                ratingsByWordId: completedSession.ratingsByWordId,
-                rewardClaimed: completedSession.rewardClaimed,
-                logTitle: logEntry.title,
-              } as unknown as Json,
+          run: async () => {
+            await apiRequest(`/api/study/sessions/${encodeURIComponent(sessionId)}/complete`, {
+              method: "POST",
+              body: JSON.stringify({
+                eventId: `ev-session-${sessionId}`,
+                xpEarned: xpAwarded,
+                wordsCount: current.rememberedIds.length,
+                durationSeconds,
+                activityDate: todayKey,
+                sessionState: {
+                  deckId: completedSession.deckId,
+                  title: completedSession.title,
+                  completedItemIds: completedSession.completedItemIds,
+                  rememberedIds: completedSession.rememberedIds,
+                  reviewAgainIds: completedSession.reviewAgainIds,
+                  ratingsByWordId: completedSession.ratingsByWordId,
+                  rewardClaimed: completedSession.rewardClaimed,
+                  logTitle: logEntry.title,
+                },
+              }),
             });
-            if (error) throw error;
           },
         });
       }
@@ -609,32 +683,34 @@ export function createSupabaseStudyRepository(
         activityLogs: [logEntry, ...prev.activityLogs].slice(0, 50),
       }));
 
-      void enqueueCloudMutation(getClient(), {
+      void enqueueCloudMutation({
         id: eventId,
         kind: "rpc",
         description: `Ôn tập từ "${entry.word}"`,
-        run: async (client) => {
-          const { error } = await client.rpc("record_learning_review_tx", {
-            p_event_id: eventId,
-            p_vocabulary_id: resolvedId,
-            p_meaning_id: entry.meanings[0]?.id ?? null,
-            p_event_type: "review",
-            p_rating: rating,
-            p_status: scheduled.record.status,
-            p_first_studied_at: scheduled.record.firstStudiedAt ?? nowIso,
-            p_last_reviewed_at: nowIso,
-            p_next_review_at: scheduled.record.nextReviewAt ?? nowIso,
-            p_review_count: scheduled.record.reviewCount,
-            p_correct_count: scheduled.record.correctCount,
-            p_incorrect_count: scheduled.record.incorrectCount,
-            p_interval_days: scheduled.record.intervalDays,
-            p_consecutive_successes: scheduled.record.consecutiveSuccesses,
-            p_xp_earned: scheduled.xpEarned,
-            p_activity_date: todayKey,
-            p_is_new_word: isNewWord,
-            p_metadata: { logTitle: logEntry.title },
+        run: async () => {
+          await apiRequest("/api/study/review", {
+            method: "POST",
+            body: JSON.stringify({
+              eventId,
+              vocabularyId: resolvedId,
+              meaningId: entry.meanings[0]?.id ?? null,
+              eventType: "review",
+              rating,
+              status: scheduled.record.status,
+              firstStudiedAt: scheduled.record.firstStudiedAt ?? nowIso,
+              lastReviewedAt: nowIso,
+              nextReviewAt: scheduled.record.nextReviewAt ?? nowIso,
+              reviewCount: scheduled.record.reviewCount,
+              correctCount: scheduled.record.correctCount,
+              incorrectCount: scheduled.record.incorrectCount,
+              intervalDays: scheduled.record.intervalDays,
+              consecutiveSuccesses: scheduled.record.consecutiveSuccesses,
+              xpEarned: scheduled.xpEarned,
+              activityDate: todayKey,
+              isNewWord,
+              metadata: { logTitle: logEntry.title },
+            }),
           });
-          if (error) throw error;
         },
       });
 
@@ -696,31 +772,35 @@ export function createSupabaseStudyRepository(
         activityLogs: [logEntry, ...prev.activityLogs].slice(0, 50),
       }));
 
-      void enqueueCloudMutation(getClient(), {
+      void enqueueCloudMutation({
         id: `lesson-${sessionKey}`,
         kind: "rpc",
         description: "Hoàn thành bài học nhanh",
-        run: async (client, userId) => {
-          await client.from("study_sessions").upsert({
-            id: sessionKey,
-            user_id: userId,
-            session_type: "lesson",
-            source: "daily-lesson",
-            vocabulary_ids: wordIds,
-            current_position: wordIds.length,
-            status: "active",
+        run: async () => {
+          await apiRequest("/api/study/sessions", {
+            method: "POST",
+            body: JSON.stringify({
+              id: sessionKey,
+              sessionType: "lesson",
+              source: "daily-lesson",
+              vocabularyIds: wordIds,
+              currentPosition: wordIds.length,
+              status: "active",
+              sessionState: { logTitle: logEntry.title },
+            }),
           });
 
-          const { error } = await client.rpc("complete_study_session_tx", {
-            p_session_id: sessionKey,
-            p_event_id: `ev-${sessionKey}`,
-            p_xp_earned: xpReward,
-            p_words_count: wordIds.length,
-            p_duration_seconds: 60,
-            p_activity_date: todayKey,
-            p_session_state: { logTitle: logEntry.title },
+          await apiRequest(`/api/study/sessions/${encodeURIComponent(sessionKey)}/complete`, {
+            method: "POST",
+            body: JSON.stringify({
+              eventId: `ev-${sessionKey}`,
+              xpEarned: xpReward,
+              wordsCount: wordIds.length,
+              durationSeconds: 60,
+              activityDate: todayKey,
+              sessionState: { logTitle: logEntry.title },
+            }),
           });
-          if (error) throw error;
         },
       });
 

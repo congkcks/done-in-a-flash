@@ -1,3 +1,10 @@
+import { apiRequest } from "@/features/api/http-client";
+import { updateApiPreferences, updateApiProfile } from "@/features/api/profile.api";
+import {
+  enqueueCloudMutation,
+  getCloudSnapshot,
+  updateCloudSnapshot,
+} from "@/features/api/sync.service";
 import { buildAdaptiveQuizPlan } from "@/features/personalization/adaptive-quiz.engine";
 import { generateDailyLearningPlan } from "@/features/personalization/daily-plan.engine";
 import type { PersonalizationRepository } from "@/features/personalization/personalization.repository";
@@ -12,21 +19,9 @@ import type {
 } from "@/features/personalization/personalization.types";
 import { rankVocabularyRecommendations } from "@/features/personalization/recommendation.engine";
 import type { QuizRepository } from "@/features/quiz/quiz.repository";
-import type { TypedSupabaseClient } from "@/features/supabase/client";
-import type { Json } from "@/features/supabase/database.types";
-import {
-  updateSupabasePreferences,
-  updateSupabaseProfile,
-} from "@/features/supabase/profile.supabase";
-import {
-  enqueueCloudMutation,
-  getCloudSnapshot,
-  updateCloudSnapshot,
-} from "@/features/supabase/sync.service";
 import { getVocabularyStoreSnapshot } from "@/features/vocabulary/vocabulary.loader";
 
-export function createSupabasePersonalizationRepository(
-  getClient: () => TypedSupabaseClient | null,
+export function createApiPersonalizationRepository(
   quizRepo: QuizRepository,
 ): PersonalizationRepository {
   return {
@@ -35,11 +30,7 @@ export function createSupabasePersonalizationRepository(
     },
 
     async updateProfile(partial: Partial<UserProfile>): Promise<UserProfile> {
-      const client = getClient();
-      if (!client) {
-        throw new Error("Không thể kết nối Supabase để cập nhật hồ sơ.");
-      }
-      return updateSupabaseProfile(client, partial);
+      return updateApiProfile(partial);
     },
 
     getPreferences(): PersonalizationPreferences {
@@ -49,11 +40,7 @@ export function createSupabasePersonalizationRepository(
     async updatePreferences(
       partial: Partial<PersonalizationPreferences>,
     ): Promise<PersonalizationPreferences> {
-      const client = getClient();
-      if (!client) {
-        throw new Error("Không thể kết nối Supabase để cập nhật tùy chọn.");
-      }
-      return updateSupabasePreferences(client, partial);
+      return updateApiPreferences(partial);
     },
 
     async completeOnboarding(input: OnboardingInput) {
@@ -119,23 +106,24 @@ export function createSupabasePersonalizationRepository(
 
       await this.updateProfile({ englishLevel: result.estimatedLevel });
 
-      await enqueueCloudMutation(getClient(), {
+      await enqueueCloudMutation({
         id: `placement-${result.id}`,
         kind: "upsert",
         description: "Lưu kết quả kiểm tra đầu vào",
-        run: async (client, userId) => {
-          const { error } = await client.from("placement_test_attempts").insert({
-            user_id: userId,
-            estimated_level: result.estimatedLevel,
-            score: result.score,
-            total_questions: result.totalQuestions,
-            assessment_details: {
-              breakdownByLevel: result.breakdownByLevel,
-              disclaimer: result.disclaimer,
-            } as unknown as Json,
-            completed_at: result.completedAt,
+        run: async () => {
+          await apiRequest("/api/placement-tests", {
+            method: "POST",
+            body: JSON.stringify({
+              estimatedLevel: result.estimatedLevel,
+              score: result.score,
+              totalQuestions: result.totalQuestions,
+              assessmentDetails: {
+                breakdownByLevel: result.breakdownByLevel,
+                disclaimer: result.disclaimer,
+              },
+              completedAt: result.completedAt,
+            }),
           });
-          if (error) throw error;
         },
       });
 
@@ -172,7 +160,7 @@ export function createSupabasePersonalizationRepository(
       return JSON.stringify(
         {
           exportedAt: new Date().toISOString(),
-          mode: "supabase",
+          mode: "api",
           userId: snap.userId,
           email: snap.email,
           profile: snap.profile,

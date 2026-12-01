@@ -25,15 +25,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PageHeader } from "@/components/vocabulary/WordShared";
+import { deleteAccountApi } from "@/features/api/auth.api";
+import { uploadAvatarViaApi } from "@/features/api/profile.api";
 import { useAuth } from "@/features/auth/auth-context";
 import type { LearningPurpose } from "@/features/personalization/personalization.types";
 import { useProgressOverview, useRepositories } from "@/features/repositories";
 import type { LearningLevel, PronunciationAccent } from "@/features/shared/types";
-import { createSupabaseBrowserClient } from "@/features/supabase/client";
-import {
-  requestSupabaseAccountDeletion,
-  uploadAvatarToSupabase,
-} from "@/features/supabase/profile.supabase";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({
@@ -61,6 +58,7 @@ function ProfilePage() {
   const [dailyNewGoal, setDailyNewGoal] = useState(prefs.dailyNewWordsGoal);
   const [dailyMinutes, setDailyMinutes] = useState(prefs.dailyStudyMinutes);
   const [accent, setAccent] = useState<PronunciationAccent>(prefs.pronunciationAccent);
+  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
@@ -106,13 +104,11 @@ function ProfilePage() {
   async function handleAvatarUpload(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (mode !== "supabase" || !user) {
-      announce("Tải ảnh đại diện lên Storage chỉ khả dụng ở chế độ Supabase Cloud.");
+    if (mode !== "api" || !user) {
+      announce("Tải ảnh đại diện chỉ khả dụng khi kết nối máy chủ API.");
       return;
     }
-    const client = createSupabaseBrowserClient();
-    if (!client) return;
-    const res = await uploadAvatarToSupabase(client, user.id, file);
+    const res = await uploadAvatarViaApi(file);
     announce(res.error ? `Lỗi tải ảnh: ${res.error}` : "Đã cập nhật ảnh đại diện.");
   }
 
@@ -122,10 +118,14 @@ function ProfilePage() {
       announce("Mật khẩu mới cần ít nhất 6 ký tự.");
       return;
     }
-    const res = await updatePassword(newPassword);
+    const res = await updatePassword(
+      newPassword,
+      currentPassword ? { currentPassword } : undefined,
+    );
     if (res.ok) {
+      setCurrentPassword("");
       setNewPassword("");
-      announce("Đã đổi mật khẩu thành công.");
+      announce("Đã cập nhật mật khẩu thành công.");
     } else {
       announce(res.error ?? "Không thể đổi mật khẩu.");
     }
@@ -144,20 +144,15 @@ function ProfilePage() {
   }
 
   async function handleDeleteAccount() {
-    if (mode !== "supabase") {
-      announce("Xóa tài khoản Cloud chỉ áp dụng ở chế độ Supabase.");
+    if (mode !== "api") {
+      announce("Xóa tài khoản Cloud chỉ áp dụng khi kết nối máy chủ API.");
       return;
     }
-    const client = createSupabaseBrowserClient();
-    if (!client) return;
-    const res = await requestSupabaseAccountDeletion(client);
+    const res = await deleteAccountApi();
     if (res.ok) {
       await signOut();
     } else {
-      announce(
-        res.error ??
-          "Không thể gọi Edge Function delete-account. Kiểm tra xem Edge Function đã được deploy chưa.",
-      );
+      announce(res.error ?? "Không thể xóa tài khoản lúc này.");
     }
   }
 
@@ -204,13 +199,13 @@ function ProfilePage() {
                   <span>{user?.email ?? overview.learnerEmail}</span>
                   <span>·</span>
                   <Badge variant="outline">
-                    {mode === "supabase" ? "Supabase Cloud" : "Mock Mode"}
+                    {mode === "api" ? "Cloud API" : "Mock Mode"}
                   </Badge>
                 </div>
               </div>
             </div>
 
-            {mode === "supabase" ? (
+            {mode === "api" ? (
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted">
                 <Upload className="size-3.5" aria-hidden="true" /> Đổi ảnh đại diện
                 <input type="file" accept="image/*" className="sr-only" onChange={(e) => void handleAvatarUpload(e)} />
@@ -350,12 +345,23 @@ function ProfilePage() {
         </form>
 
         <div className="space-y-6">
-          {mode === "supabase" ? (
+          {mode === "api" ? (
             <form onSubmit={(e) => void handlePasswordChange(e)} className="dashboard-card space-y-4 p-6">
               <div className="flex items-center gap-2">
                 <KeyRound className="size-4 text-primary" aria-hidden="true" />
-                <h2 className="font-display text-base font-bold">Đổi mật khẩu</h2>
+                <h2 className="font-display text-base font-bold">
+                  {user?.hasPassword ? "Đổi mật khẩu" : "Thiết lập mật khẩu đăng nhập"}
+                </h2>
               </div>
+              {user?.hasPassword ? (
+                <Input
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Mật khẩu hiện tại"
+                  aria-label="Mật khẩu hiện tại"
+                />
+              ) : null}
               <Input
                 type="password"
                 minLength={6}
@@ -383,7 +389,7 @@ function ProfilePage() {
                 <Download className="size-4" aria-hidden="true" /> Xuất dữ liệu JSON
               </Button>
 
-              {mode === "supabase" ? (
+              {mode === "api" ? (
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button type="button" variant="destructive" size="sm">
@@ -394,8 +400,8 @@ function ProfilePage() {
                     <AlertDialogHeader>
                       <AlertDialogTitle>Xác nhận xóa vĩnh viễn tài khoản?</AlertDialogTitle>
                       <AlertDialogDescription>
-                        Thao tác này sẽ gọi Edge Function bảo mật để xóa tài khoản và toàn bộ dữ
-                        liệu học tập trên Supabase. Không thể hoàn tác.
+                        Thao tác này sẽ xóa vĩnh viễn tài khoản và toàn bộ dữ liệu học tập của
+                        bạn khỏi cơ sở dữ liệu PostgreSQL. Không thể hoàn tác.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

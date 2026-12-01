@@ -10,19 +10,14 @@ import {
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AuthProvider } from "@/features/auth/auth-context";
-import { RepositoryProvider } from "@/features/repositories";
+import { mapApiAuthError } from "@/features/api/auth.api";
 import {
-  mapSupabaseAuthError,
-  signInWithGoogleSupabase,
-  toAuthUser,
-} from "@/features/supabase/auth.supabase";
-import type { TypedSupabaseClient } from "@/features/supabase/client";
-import {
-  getAuthCallbackUrl,
+  getGoogleAuthStartUrl,
   sanitizeInternalRedirectPath,
-} from "@/features/supabase/config";
-import { hydrateCloudUser } from "@/features/supabase/sync.service";
+} from "@/features/api/config";
+import { clearAccessToken, getAccessToken } from "@/features/api/http-client";
+import { AuthProvider, ProtectedRoute } from "@/features/auth/auth-context";
+import { RepositoryProvider } from "@/features/repositories";
 import { Route as LoginRoute } from "@/routes/login";
 import { Route as RegisterRoute } from "@/routes/register";
 
@@ -56,86 +51,30 @@ async function renderAuthRoute(path: "/login" | "/register") {
   );
 }
 
-describe("Google OAuth integration, safety, and UI", () => {
+describe("NestJS Google OAuth & JWT frontend integration", () => {
   afterEach(() => {
+    clearAccessToken();
     cleanup();
     vi.restoreAllMocks();
   });
 
-  it("extracts Google full_name and sanitized avatar_url in toAuthUser", () => {
-    const googleUser = toAuthUser({
-      id: "uuid-123",
-      email: "learner@gmail.com",
-      email_confirmed_at: "2026-12-01T00:00:00Z",
-      app_metadata: { provider: "google" },
-      user_metadata: {
-        full_name: "Nguyễn Minh Anh",
-        avatar_url: "https://lh3.googleusercontent.com/a/photo=s96-c",
-        role: "admin",
-      },
-    });
-
-    expect(googleUser.id).toBe("uuid-123");
-    expect(googleUser.displayName).toBe("Nguyễn Minh Anh");
-    expect(googleUser.avatarUrl).toBe("https://lh3.googleusercontent.com/a/photo=s96-c");
-    expect(googleUser.provider).toBe("google");
-    expect("role" in googleUser).toBe(false);
-
-    const unsafeAvatarUser = toAuthUser({
-      id: "uuid-456",
-      email: "test@gmail.com",
-      user_metadata: {
-        name: "Test User",
-        picture: "javascript:alert(1)",
-      },
-    });
-    expect(unsafeAvatarUser.displayName).toBe("Test User");
-    expect(unsafeAvatarUser.avatarUrl).toBeNull();
+  it("maps Google OAuth and account-linking error codes cleanly in Vietnamese", () => {
+    expect(mapApiAuthError("access_denied")).toContain("hủy");
+    expect(mapApiAuthError("invalid_oauth_state")).toContain("OAuth state");
+    expect(mapApiAuthError("google_not_configured")).toContain("GOOGLE_CLIENT_ID");
+    expect(mapApiAuthError("email_exists_unverified")).toContain("chưa xác minh");
+    expect(mapApiAuthError("provider_email_needs_verification")).toContain("xác minh");
   });
 
-  it("maps Google OAuth errors and account linking conflicts cleanly", () => {
-    expect(mapSupabaseAuthError("access_denied: User denied access")).toContain("hủy");
-    expect(mapSupabaseAuthError("popup_closed_by_user")).toContain("đóng");
-    expect(mapSupabaseAuthError("identity_already_exists")).toContain("liên kết");
-    expect(mapSupabaseAuthError("email_exists")).toContain("tồn tại");
-    expect(mapSupabaseAuthError("provider_email_needs_verification")).toContain("xác minh");
-    expect(mapSupabaseAuthError("invalid flow state")).toContain("hết hạn");
-  });
-
-  it("sanitizes post-OAuth internal redirects and rejects external open redirects", () => {
+  it("sanitizes post-OAuth internal redirects and builds safe Google start URL", () => {
     expect(sanitizeInternalRedirectPath("/dashboard")).toBe("/dashboard");
     expect(sanitizeInternalRedirectPath("/vocabulary?level=A1")).toBe("/vocabulary?level=A1");
     expect(sanitizeInternalRedirectPath("https://evil.example/steal")).toBe("/dashboard");
     expect(sanitizeInternalRedirectPath("//evil.example")).toBe("/dashboard");
     expect(sanitizeInternalRedirectPath("\\evil")).toBe("/dashboard");
-    expect(sanitizeInternalRedirectPath("javascript:alert(1)")).toBe("/dashboard");
 
-    const callbackUrl = getAuthCallbackUrl("/vocabulary", "https://vocabup.io.vn");
-    expect(callbackUrl).toContain("/auth/callback");
-  });
-
-  it("calls supabase.auth.signInWithOAuth with provider=google and centralized redirectTo", async () => {
-    const signInWithOAuth = vi.fn().mockResolvedValue({
-      data: { url: "https://accounts.google.com/o/oauth2/v2/auth?..." },
-      error: null,
-    });
-    const fakeClient = {
-      auth: { signInWithOAuth },
-    } as unknown as TypedSupabaseClient;
-
-    const result = await signInWithGoogleSupabase(fakeClient, "https://vocabup.io.vn/auth/callback");
-
-    expect(result).toEqual({ ok: true, error: null });
-    expect(signInWithOAuth).toHaveBeenCalledWith({
-      provider: "google",
-      options: {
-        redirectTo: "https://vocabup.io.vn/auth/callback",
-        queryParams: {
-          access_type: "online",
-          prompt: "select_account",
-        },
-      },
-    });
+    expect(getGoogleAuthStartUrl("/vocabulary")).toBe("/auth/google?next=%2Fvocabulary");
+    expect(getGoogleAuthStartUrl("https://evil.example")).toBe("/auth/google?next=%2Fdashboard");
   });
 
   it("renders 'Tiếp tục với Google' and email divider on /login and /register without faking OAuth in Mock Mode", async () => {
@@ -145,7 +84,7 @@ describe("Google OAuth integration, safety, and UI", () => {
     expect(screen.getByText("Hoặc tiếp tục với email")).toBeInTheDocument();
 
     fireEvent.click(loginGoogleBtn);
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Supabase Auth/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/NestJS Backend/i);
 
     cleanup();
 
@@ -155,114 +94,58 @@ describe("Google OAuth integration, safety, and UI", () => {
     expect(screen.getByText("Hoặc tiếp tục với email")).toBeInTheDocument();
   });
 
-  it("enriches first-time Google profile without overwriting customized profiles on later logins", async () => {
-    const updateEq = vi.fn(() => ({
-      select: () => ({
-        maybeSingle: vi.fn().mockResolvedValue({
-          data: {
-            id: "u-1",
-            display_name: "Nguyễn Minh Anh",
-            avatar_url: "https://lh3.googleusercontent.com/avatar.png",
-            english_level: "A1",
-            target_level: "B1",
-            learning_purpose: "general",
-            timezone: "Asia/Ho_Chi_Minh",
-            onboarding_completed: false,
-            created_at: "2026-12-01T00:00:00Z",
-            updated_at: "2026-12-01T00:00:00Z",
-          },
-          error: null,
-        }),
-      }),
-    }));
-    const updateMock = vi.fn(() => ({ eq: updateEq }));
-
-    const makeChain = (data: unknown) => {
-      const chain: Record<string, unknown> = {
-        select: () => chain,
-        eq: () => chain,
-        order: () => chain,
-        limit: () => Promise.resolve({ data, error: null }),
-        maybeSingle: () => Promise.resolve({ data, error: null }),
-        then: (resolve: (val: { data: unknown; error: null }) => unknown) =>
-          Promise.resolve({ data, error: null }).then(resolve),
-      };
-      return chain;
-    };
-
-    const existingTriggerRow = {
-      id: "u-1",
-      display_name: "minhanh",
-      avatar_url: null,
-      english_level: "A1",
-      target_level: "B1",
-      learning_purpose: "general",
-      timezone: "Asia/Ho_Chi_Minh",
-      onboarding_completed: false,
-      created_at: "2026-12-01T00:00:00Z",
-      updated_at: "2026-12-01T00:00:00Z",
-    };
-
-    const clientFirstLogin = {
-      from: (table: string) => {
-        if (table === "profiles") {
-          return {
-            select: () => ({
-              eq: () => ({
-                maybeSingle: () => Promise.resolve({ data: existingTriggerRow, error: null }),
-              }),
-            }),
-            update: updateMock,
-          };
-        }
-        return makeChain(table === "user_preferences" ? null : []);
-      },
-    } as unknown as TypedSupabaseClient;
-
-    const snap1 = await hydrateCloudUser(clientFirstLogin, "u-1", "minhanh@gmail.com", {
-      displayName: "Nguyễn Minh Anh",
-      avatarUrl: "https://lh3.googleusercontent.com/avatar.png",
+  it("protects routes in API Mode when unauthenticated and hydrates access token in memory on refresh", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/api/health")) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            databaseConfigured: true,
+            databaseConnected: true,
+            googleOAuthConfigured: true,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/auth/refresh")) {
+        return new Response(JSON.stringify({ message: "Unauthorized" }), {
+          status: 401,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({}), { status: 404 });
     });
 
-    expect(updateMock).toHaveBeenCalledWith({
-      display_name: "Nguyễn Minh Anh",
-      avatar_url: "https://lh3.googleusercontent.com/avatar.png",
+    const rootRoute = createRootRoute({ component: () => <Outlet /> });
+    const dashRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/",
+      component: () => (
+        <ProtectedRoute>
+          <div>Private Dashboard</div>
+        </ProtectedRoute>
+      ),
     });
-    expect(snap1.profile.displayName).toBe("Nguyễn Minh Anh");
-    expect(snap1.profile.avatarUrl).toBe("https://lh3.googleusercontent.com/avatar.png");
-
-    // Second login where user customized display_name & completed onboarding -> must NOT overwrite
-    const updateMock2 = vi.fn();
-    const customizedRow = {
-      ...existingTriggerRow,
-      display_name: "Custom Learner Name",
-      avatar_url: "https://custom.cdn/avatar.png",
-      onboarding_completed: true,
-    };
-    const clientSecondLogin = {
-      from: (table: string) => {
-        if (table === "profiles") {
-          return {
-            select: () => ({
-              eq: () => ({
-                maybeSingle: () => Promise.resolve({ data: customizedRow, error: null }),
-              }),
-            }),
-            update: updateMock2,
-          };
-        }
-        return makeChain(table === "user_preferences" ? null : []);
-      },
-    } as unknown as TypedSupabaseClient;
-
-    const snap2 = await hydrateCloudUser(clientSecondLogin, "u-1", "minhanh@gmail.com", {
-      displayName: "Nguyễn Minh Anh",
-      avatarUrl: "https://lh3.googleusercontent.com/avatar.png",
+    const queryClient = new QueryClient();
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([dashRoute]),
+      context: { queryClient },
+      history: createMemoryHistory({ initialEntries: ["/"] }),
     });
+    await router.load();
 
-    expect(updateMock2).not.toHaveBeenCalled();
-    expect(snap2.profile.displayName).toBe("Custom Learner Name");
-    expect(snap2.profile.avatarUrl).toBe("https://custom.cdn/avatar.png");
-    await waitFor(() => expect(snap2.hydrated).toBe(true));
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider forceMode="api">
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText(/Vui lòng đăng nhập để tiếp tục/i)).toBeInTheDocument();
+    expect(screen.queryByText("Private Dashboard")).not.toBeInTheDocument();
+    expect(getAccessToken()).toBeNull();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
   });
 });

@@ -1,3 +1,10 @@
+import { apiRequest } from "@/features/api/http-client";
+import { updateApiPreferences } from "@/features/api/profile.api";
+import {
+  getCloudSnapshot,
+  subscribeCloudSnapshot,
+  updateCloudSnapshot,
+} from "@/features/api/sync.service";
 import type {
   LevelProgressBreakdown,
   ProgressActivityPoint,
@@ -22,13 +29,6 @@ import type {
   UserPreferences,
   VocabularyEntry,
 } from "@/features/shared/types";
-import type { TypedSupabaseClient } from "@/features/supabase/client";
-import { updateSupabasePreferences } from "@/features/supabase/profile.supabase";
-import {
-  getCloudSnapshot,
-  subscribeCloudSnapshot,
-  updateCloudSnapshot,
-} from "@/features/supabase/sync.service";
 import { getVocabularyStoreSnapshot } from "@/features/vocabulary/vocabulary.loader";
 
 function buildActivitySeries(
@@ -55,9 +55,7 @@ function buildActivitySeries(
 
 const QUICK_LESSON_SIZE = 5;
 
-export function createSupabaseProgressRepository(
-  getClient: () => TypedSupabaseClient | null,
-): ProgressRepository {
+export function createApiProgressRepository(): ProgressRepository {
   return {
     getOverview(): ProgressOverview {
       const store = getVocabularyStoreSnapshot();
@@ -312,16 +310,13 @@ export function createSupabaseProgressRepository(
     },
 
     updatePreferences(partial: Partial<UserPreferences>): UserPreferences {
-      const client = getClient();
       const snap = getCloudSnapshot();
-      if (client) {
-        void updateSupabasePreferences(client, {
-          ...(partial.dailyGoalWords !== undefined
-            ? { dailyNewWordsGoal: partial.dailyGoalWords }
-            : {}),
-          ...(partial.accent !== undefined ? { pronunciationAccent: partial.accent } : {}),
-        });
-      }
+      void updateApiPreferences({
+        ...(partial.dailyGoalWords !== undefined
+          ? { dailyNewWordsGoal: partial.dailyGoalWords }
+          : {}),
+        ...(partial.accent !== undefined ? { pronunciationAccent: partial.accent } : {}),
+      });
       return {
         dailyGoalWords: partial.dailyGoalWords ?? snap.preferences.dailyNewWordsGoal,
         preferredLevel: partial.preferredLevel ?? snap.profile.englishLevel,
@@ -331,8 +326,6 @@ export function createSupabaseProgressRepository(
     },
 
     resetDemoData(): void {
-      const client = getClient();
-      const userId = getCloudSnapshot().userId;
       updateCloudSnapshot((prev) => ({
         ...prev,
         learningRecords: {},
@@ -346,17 +339,8 @@ export function createSupabaseProgressRepository(
         activityLogs: [],
       }));
 
-      if (client && userId) {
-        void Promise.all([
-          client.from("learning_records").delete().eq("user_id", userId),
-          client.from("learning_events").delete().eq("user_id", userId),
-          client.from("notebook_collection_items").delete().eq("user_id", userId),
-          client.from("notebook_entries").delete().eq("user_id", userId),
-          client.from("study_sessions").delete().eq("user_id", userId),
-          client.from("quiz_attempts").delete().eq("user_id", userId),
-          client.from("daily_activity").delete().eq("user_id", userId),
-          client.from("user_achievements").delete().eq("user_id", userId),
-        ]);
+      if (getCloudSnapshot().userId) {
+        void apiRequest("/api/workspace/reset", { method: "DELETE" });
       }
     },
 
@@ -371,10 +355,10 @@ export function createSupabaseProgressRepository(
     getStorageNotice(): string | null {
       const snap = getCloudSnapshot();
       if (snap.syncStatus === "pending" && snap.pendingCount > 0) {
-        return `Có ${snap.pendingCount} thay đổi đang chờ đồng bộ lên Supabase.`;
+        return `Có ${snap.pendingCount} thay đổi đang chờ đồng bộ lên máy chủ.`;
       }
       if (snap.syncStatus === "error" && snap.lastError) {
-        return `Lỗi đồng bộ Supabase: ${snap.lastError}`;
+        return `Lỗi đồng bộ dữ liệu: ${snap.lastError}`;
       }
       return null;
     },

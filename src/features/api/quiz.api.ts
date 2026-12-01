@@ -1,3 +1,9 @@
+import { apiRequest } from "@/features/api/http-client";
+import {
+  enqueueCloudMutation,
+  getCloudSnapshot,
+  updateCloudSnapshot,
+} from "@/features/api/sync.service";
 import { mockQuizRepository } from "@/features/mock/quiz.mock";
 import type {
   GeneratedQuiz,
@@ -16,21 +22,11 @@ import type {
   QuizAnswerRecord,
   QuizAttempt,
 } from "@/features/shared/types";
-import type { TypedSupabaseClient } from "@/features/supabase/client";
-import type { Json } from "@/features/supabase/database.types";
-import {
-  enqueueCloudMutation,
-  getCloudSnapshot,
-  updateCloudSnapshot,
-} from "@/features/supabase/sync.service";
 
-export function createSupabaseQuizRepository(
-  getClient: () => TypedSupabaseClient | null,
-): QuizRepository {
+export function createApiQuizRepository(): QuizRepository {
   return {
     generateQuiz(config: QuizGenerationConfig = {}): GeneratedQuiz {
       const snap = getCloudSnapshot();
-      // For saved/incorrect sources, supply cloud wordIds explicitly
       if (config.source === "saved" && !config.wordIds) {
         return mockQuizRepository.generateQuiz({
           ...config,
@@ -65,8 +61,8 @@ export function createSupabaseQuizRepository(
       }
 
       const skippedCount = params.answers.filter((a) => a.skipped).length;
-      const correctCount = params.answers.filter((a) => !a.skipped && a.isCorrect).length;
       const incorrectCount = params.answers.filter((a) => !a.skipped && !a.isCorrect).length;
+      const correctCount = params.answers.filter((a) => !a.skipped && a.isCorrect).length;
       const { score, accuracyPercent, xpEarned } = calculateQuizScore(
         correctCount,
         params.answers.length,
@@ -150,27 +146,29 @@ export function createSupabaseQuizRepository(
         };
       });
 
-      void enqueueCloudMutation(getClient(), {
+      void enqueueCloudMutation({
         id: `quiz-${attemptId}`,
         kind: "rpc",
         description: `Lưu kết quả Quiz "${params.title}"`,
-        run: async (client) => {
-          const { error } = await client.rpc("submit_quiz_attempt_tx", {
-            p_attempt_id: attemptId,
-            p_quiz_type: "mix",
-            p_title: params.title,
-            p_seed: params.seed,
-            p_total_questions: params.answers.length,
-            p_correct_answers: score,
-            p_incorrect_answers: incorrectCount,
-            p_skipped_answers: skippedCount,
-            p_duration_seconds: Math.round((params.durationMs ?? 0) / 1000),
-            p_xp_earned: xpEarned,
-            p_activity_date: todayKey,
-            p_answers: params.answers as unknown as Json,
-            p_record_updates: updatedRecordsList as unknown as Json,
+        run: async () => {
+          await apiRequest("/api/quiz/attempts", {
+            method: "POST",
+            body: JSON.stringify({
+              attemptId,
+              quizType: "mix",
+              title: params.title,
+              seed: params.seed,
+              totalQuestions: params.answers.length,
+              correctAnswers: score,
+              incorrectAnswers: incorrectCount,
+              skippedAnswers: skippedCount,
+              durationSeconds: Math.round((params.durationMs ?? 0) / 1000),
+              xpEarned,
+              activityDate: todayKey,
+              answers: params.answers,
+              recordUpdates: updatedRecordsList,
+            }),
           });
-          if (error) throw error;
         },
       });
 

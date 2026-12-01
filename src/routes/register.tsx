@@ -118,8 +118,8 @@ function RegisterPage() {
               <div className="mb-6">
                 <h1 className="font-display text-2xl font-bold">Bắt đầu hành trình học từ vựng</h1>
                 <p className="mt-1.5 text-sm text-muted-foreground">
-                  {mode === "supabase"
-                    ? "Tạo tài khoản Supabase để lưu và đồng bộ lộ trình cá nhân hóa."
+                  {mode === "api"
+                    ? "Tạo tài khoản bằng Google hoặc email để lưu và đồng bộ lộ trình cá nhân hóa."
                     : "Tạo hồ sơ cục bộ và cá nhân hóa lộ trình học từ vựng."}
                 </p>
               </div>
@@ -168,7 +168,7 @@ function RegisterPage() {
                   />
                 </div>
 
-                {mode === "supabase" ? (
+                {mode === "api" ? (
                   <div>
                     <label htmlFor="reg-password" className="mb-1.5 block text-sm font-medium">
                       Mật khẩu (tối thiểu 6 ký tự)

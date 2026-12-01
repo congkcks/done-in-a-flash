@@ -4,15 +4,31 @@ services:
     runtime: docker
     dockerfilePath: ./Dockerfile
     plan: free
-    healthCheckPath: /
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
       - key: HOST
         value: 0.0.0.0
-      - key: VITE_SUPABASE_URL
+      - key: PORT
+        value: "10000"
+      - key: BACKEND_PORT
+        value: "4000"
+      - key: BACKEND_INTERNAL_URL
+        value: http://127.0.0.1:4000
+      - key: APP_URL
+        value: https://vocabup.io.vn
+      - key: GOOGLE_CALLBACK_URL
+        value: https://vocabup.io.vn/auth/google/callback
+      - key: CORS_ORIGIN
+        value: https://vocabup.io.vn,https://www.vocabup.io.vn
+      - key: DATABASE_URL
         sync: false
-      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: GOOGLE_CLIENT_ID
         sync: false
-      - key: VITE_APP_URL
+      - key: GOOGLE_CLIENT_SECRET
         sync: false

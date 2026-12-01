@@ -7,6 +7,17 @@ import {
   type ReactNode,
 } from "react";
 
+import { createApiNotebookRepository } from "@/features/api/notebook.api";
+import { createApiPersonalizationRepository } from "@/features/api/personalization.api";
+import { createApiProgressRepository } from "@/features/api/progress.api";
+import { createApiQuizRepository } from "@/features/api/quiz.api";
+import { createApiStudyRepository } from "@/features/api/study.api";
+import {
+  getCloudSnapshot,
+  hydrateCloudUser,
+  resetCloudSnapshot,
+  subscribeCloudSnapshot,
+} from "@/features/api/sync.service";
 import { useAuth } from "@/features/auth/auth-context";
 import { mockNotebookRepository } from "@/features/mock/notebook.mock";
 import { mockProgressRepository } from "@/features/mock/progress.mock";
@@ -23,18 +34,6 @@ import type { ProgressOverview, ProgressRepository } from "@/features/progress/p
 import type { QuizRepository } from "@/features/quiz/quiz.repository";
 import { subscribeDemoAuth } from "@/features/shared/demo-auth";
 import type { StudyRepository } from "@/features/study/study.repository";
-import { createSupabaseBrowserClient } from "@/features/supabase/client";
-import { createSupabaseNotebookRepository } from "@/features/supabase/notebook.supabase";
-import { createSupabasePersonalizationRepository } from "@/features/supabase/personalization.supabase";
-import { createSupabaseProgressRepository } from "@/features/supabase/progress.supabase";
-import { createSupabaseQuizRepository } from "@/features/supabase/quiz.supabase";
-import { createSupabaseStudyRepository } from "@/features/supabase/study.supabase";
-import {
-  getCloudSnapshot,
-  hydrateCloudUser,
-  resetCloudSnapshot,
-  subscribeCloudSnapshot,
-} from "@/features/supabase/sync.service";
 import {
   getVocabularyStoreSnapshot,
   loadVocabularyDataset,
@@ -61,13 +60,12 @@ const defaultMockRepositories: AppRepositories = {
   personalization: mockPersonalizationRepository,
 };
 
-function createSupabaseRepositories(): AppRepositories {
-  const getClient = () => createSupabaseBrowserClient();
-  const notebook = createSupabaseNotebookRepository(getClient);
-  const study = createSupabaseStudyRepository(getClient);
-  const quiz = createSupabaseQuizRepository(getClient);
-  const progress = createSupabaseProgressRepository(getClient);
-  const personalization = createSupabasePersonalizationRepository(getClient, quiz);
+function createApiRepositories(): AppRepositories {
+  const notebook = createApiNotebookRepository();
+  const study = createApiStudyRepository();
+  const quiz = createApiQuizRepository();
+  const progress = createApiProgressRepository();
+  const personalization = createApiPersonalizationRepository(quiz);
   const vocabulary = createVocabularyRepository({
     getState: () => {
       const snap = getCloudSnapshot();
@@ -103,22 +101,16 @@ export function RepositoryProvider({
 
   const resolvedRepositories = useMemo(() => {
     if (repositories) return repositories;
-    if (mode === "supabase") {
-      return createSupabaseRepositories();
+    if (mode === "api") {
+      return createApiRepositories();
     }
     return defaultMockRepositories;
   }, [repositories, mode]);
 
   useEffect(() => {
-    if (mode !== "supabase") return;
+    if (mode !== "api") return;
     if (status === "authenticated" && user) {
-      const client = createSupabaseBrowserClient();
-      if (client) {
-        void hydrateCloudUser(client, user.id, user.email, {
-          displayName: user.displayName,
-          avatarUrl: user.avatarUrl ?? null,
-        });
-      }
+      void hydrateCloudUser(user.id, user.email);
     } else if (status === "unauthenticated") {
       resetCloudSnapshot();
     }
@@ -135,10 +127,6 @@ export function useRepositories(): AppRepositories {
   return useContext(RepositoryContext);
 }
 
-/**
- * Triggers lazy loading of the VocabUp JSON dataset on mount when required
- * and re-renders subscribers when loading/ready/error status transitions.
- */
 export function useVocabularyDataset(autoLoad = true): {
   status: VocabularyDatasetStatus;
   error: string | null;
@@ -166,11 +154,6 @@ export function useVocabularyDataset(autoLoad = true): {
   };
 }
 
-/**
- * Hydrates browser persistence safely after mount (avoiding SSR mismatch),
- * loads the vocabulary dataset when inside the learning workspace,
- * and re-renders subscribers whenever repository, cloud sync, dataset, or auth state changes.
- */
 export function useProgressOverview(options: { loadDataset?: boolean } = {}): {
   overview: ProgressOverview;
   hydrated: boolean;

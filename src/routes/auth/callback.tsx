@@ -4,11 +4,10 @@ import { AlertCircle, ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
 
 import { VocabUpLogo } from "@/components/brand/VocabUpBrand";
 import { Button } from "@/components/ui/button";
+import { mapApiAuthError, refreshSessionApi } from "@/features/api/auth.api";
+import { sanitizeInternalRedirectPath } from "@/features/api/config";
+import { hydrateCloudUser } from "@/features/api/sync.service";
 import { useAuth } from "@/features/auth/auth-context";
-import { mapSupabaseAuthError, toAuthUser } from "@/features/supabase/auth.supabase";
-import { createSupabaseBrowserClient } from "@/features/supabase/client";
-import { sanitizeInternalRedirectPath } from "@/features/supabase/config";
-import { hydrateCloudUser } from "@/features/supabase/sync.service";
 
 export const Route = createFileRoute("/auth/callback")({
   head: () => ({
@@ -17,98 +16,50 @@ export const Route = createFileRoute("/auth/callback")({
   component: AuthCallbackPage,
 });
 
-function readOAuthParams() {
-  const searchParams = new URLSearchParams(window.location.search);
-  const hashRaw = window.location.hash.startsWith("#")
-    ? window.location.hash.slice(1)
-    : window.location.hash;
-  const hashParams = new URLSearchParams(hashRaw);
-
-  const errorCode =
-    searchParams.get("error") ??
-    searchParams.get("error_code") ??
-    hashParams.get("error") ??
-    hashParams.get("error_code");
-  const errorDescription =
-    searchParams.get("error_description") ?? hashParams.get("error_description");
-  const code = searchParams.get("code");
-  const nextPath = sanitizeInternalRedirectPath(searchParams.get("next"), "/dashboard");
-
-  return { errorCode, errorDescription, code, nextPath };
-}
-
 function AuthCallbackPage() {
   const navigate = useNavigate();
-  const { mode } = useAuth();
+  const { mode, retryConnection } = useAuth();
   const [state, setState] = useState<"loading" | "success" | "error">("loading");
   const [message, setMessage] = useState("Đang xác thực phiên đăng nhập...");
 
   useEffect(() => {
-    if (mode !== "supabase") {
+    if (mode !== "api") {
       setState("success");
       setMessage("Chế độ cục bộ đã sẵn sàng.");
       return;
     }
 
-    const client = createSupabaseBrowserClient();
-    if (!client) {
-      setState("error");
-      setMessage("Không tìm thấy cấu hình Supabase.");
-      return;
+    const searchParams = new URLSearchParams(window.location.search);
+    const errParam = searchParams.get("error") ?? searchParams.get("error_description");
+    const nextPath = sanitizeInternalRedirectPath(searchParams.get("next"), "/dashboard");
+
+    if (window.location.search || window.location.hash) {
+      window.history.replaceState({}, document.title, window.location.pathname);
     }
 
-    const { errorCode, errorDescription, code, nextPath } = readOAuthParams();
-
-    if (errorCode || errorDescription) {
-      const combined = [errorCode, errorDescription].filter(Boolean).join(": ");
+    if (errParam) {
       setState("error");
-      setMessage(mapSupabaseAuthError(combined));
-      window.history.replaceState({}, document.title, window.location.pathname);
+      setMessage(mapApiAuthError(errParam));
       return;
     }
 
     let cancelled = false;
 
     async function completeAuth() {
-      if (!client) return;
-
-      // With detectSessionInUrl: true, Supabase initializes PKCE exchange automatically.
-      // Check existing/initialized session first before exchanging `code` manually to avoid double-consumption.
-      let { data, error } = await client.auth.getSession();
-
-      if (!data.session && code) {
-        const exchanged = await client.auth.exchangeCodeForSession(code);
-        if (exchanged.error) {
-          if (!cancelled) {
-            setState("error");
-            setMessage(mapSupabaseAuthError(exchanged.error.message));
-          }
-          return;
-        }
-        ({ data, error } = await client.auth.getSession());
-      }
-
-      if (typeof window !== "undefined" && (window.location.search || window.location.hash)) {
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
-
-      if (error || !data.session?.user) {
+      const sessionRes = await refreshSessionApi();
+      if (!sessionRes.ok || !sessionRes.user) {
         if (!cancelled) {
           setState("error");
           setMessage(
-            error
-              ? mapSupabaseAuthError(error.message)
-              : "Không thể khôi phục phiên đăng nhập. Vui lòng thử đăng nhập lại.",
+            sessionRes.error ??
+              "Không thể khôi phục phiên đăng nhập Google. Vui lòng thử đăng nhập lại.",
           );
         }
         return;
       }
 
-      const authUser = toAuthUser(data.session.user);
-      await hydrateCloudUser(client, authUser.id, authUser.email, {
-        displayName: authUser.displayName,
-        avatarUrl: authUser.avatarUrl ?? null,
-      });
+      await retryConnection();
+      await hydrateCloudUser(sessionRes.user.id, sessionRes.user.email);
 
       if (cancelled) return;
       setState("success");
@@ -117,7 +68,7 @@ function AuthCallbackPage() {
         if (!cancelled) {
           void navigate({ to: nextPath });
         }
-      }, 450);
+      }, 350);
     }
 
     void completeAuth();
@@ -125,7 +76,7 @@ function AuthCallbackPage() {
     return () => {
       cancelled = true;
     };
-  }, [mode, navigate]);
+  }, [mode, navigate, retryConnection]);
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">

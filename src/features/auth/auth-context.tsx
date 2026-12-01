@@ -12,6 +12,23 @@ import { AlertCircle, Loader2, LockKeyhole, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
+  changePasswordApi,
+  checkBackendHealth,
+  confirmPasswordResetApi,
+  loginWithEmailApi,
+  logoutApi,
+  refreshSessionApi,
+  registerWithEmailApi,
+  requestPasswordResetApi,
+  type AuthActionResult,
+  type AuthUser,
+} from "@/features/api/auth.api";
+import {
+  getGoogleAuthStartUrl,
+  resolveApiConfig,
+  type AppOperatingMode,
+} from "@/features/api/config";
+import {
   hydrateDemoAuth,
   registerDemo,
   signInDemo,
@@ -19,27 +36,6 @@ import {
   subscribeDemoAuth,
 } from "@/features/shared/demo-auth";
 import type { LearningLevel } from "@/features/shared/types";
-import {
-  sendSupabasePasswordReset,
-  signInWithGoogleSupabase,
-  signInWithSupabase,
-  signOutFromSupabase,
-  signUpWithSupabase,
-  toAuthUser,
-  updateSupabasePassword,
-  type AuthActionResult,
-  type AuthUser,
-} from "@/features/supabase/auth.supabase";
-import {
-  createSupabaseBrowserClient,
-  diagnoseSupabaseConnection,
-  getSupabaseConfig,
-} from "@/features/supabase/client";
-import {
-  getAuthCallbackUrl,
-  getPasswordResetRedirectUrl,
-  type AppOperatingMode,
-} from "@/features/supabase/config";
 
 export type AuthLifecycleStatus = "loading" | "authenticated" | "unauthenticated" | "error";
 
@@ -59,7 +55,10 @@ export interface AuthContextValue {
   }) => Promise<AuthActionResult>;
   signOut: () => Promise<AuthActionResult>;
   requestPasswordReset: (email: string) => Promise<AuthActionResult>;
-  updatePassword: (newPassword: string) => Promise<AuthActionResult>;
+  updatePassword: (
+    newPassword: string,
+    options?: { currentPassword?: string; resetToken?: string },
+  ) => Promise<AuthActionResult>;
   retryConnection: () => Promise<void>;
 }
 
@@ -87,13 +86,13 @@ export function AuthProvider({
   children: ReactNode;
   forceMode?: AppOperatingMode;
 }) {
-  const config = getSupabaseConfig();
+  const config = resolveApiConfig();
   const effectiveMode: AppOperatingMode = forceMode ?? config.mode;
   const [mode] = useState<AppOperatingMode>(effectiveMode);
   const [status, setStatus] = useState<AuthLifecycleStatus>(
     effectiveMode === "error"
       ? "error"
-      : effectiveMode === "supabase"
+      : effectiveMode === "api"
         ? "loading"
         : "unauthenticated",
   );
@@ -103,34 +102,24 @@ export function AuthProvider({
   );
   const [schemaReady, setSchemaReady] = useState<boolean>(effectiveMode === "mock");
 
-  const initSupabase = useCallback(async () => {
-    const client = createSupabaseBrowserClient();
-    if (!client) {
-      setStatus("error");
-      setError(getSupabaseConfig().error ?? "Cấu hình Supabase không hợp lệ.");
-      return;
-    }
-
+  const initApiSession = useCallback(async () => {
     setStatus("loading");
     setError(null);
 
-    const diag = await diagnoseSupabaseConnection(client);
-    setSchemaReady(diag.schemaReady);
-    if (!diag.connected) {
+    const health = await checkBackendHealth();
+    setSchemaReady(health.databaseConnected);
+    if (!health.ok) {
       setStatus("error");
-      setError(diag.error);
+      setError(
+        health.error ??
+          "Không thể kết nối máy chủ NestJS hoặc cơ sở dữ liệu PostgreSQL (DATABASE_URL).",
+      );
       return;
     }
 
-    const { data, error: sessionErr } = await client.auth.getSession();
-    if (sessionErr) {
-      setStatus("error");
-      setError(sessionErr.message);
-      return;
-    }
-
-    if (data.session?.user) {
-      setUser(toAuthUser(data.session.user));
+    const sessionRes = await refreshSessionApi();
+    if (sessionRes.ok && sessionRes.user) {
+      setUser(sessionRes.user);
       setStatus("authenticated");
     } else {
       setUser(null);
@@ -165,33 +154,14 @@ export function AuthProvider({
       return subscribeDemoAuth(syncDemo);
     }
 
-    const client = createSupabaseBrowserClient();
-    if (!client) return;
-
-    void initSupabase();
-
-    const {
-      data: { subscription },
-    } = client.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
-        setUser(toAuthUser(session.user));
-        setStatus("authenticated");
-        setError(null);
-      } else {
-        setUser(null);
-        setStatus("unauthenticated");
-      }
-    });
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, [mode, config.error, initSupabase]);
+    void initApiSession();
+    return undefined;
+  }, [mode, config.error, initApiSession]);
 
   const signIn = useCallback(
     async (email: string, password: string, name?: string): Promise<AuthActionResult> => {
       if (mode === "error") {
-        return { ok: false, error: error ?? "Cấu hình Supabase bị lỗi." };
+        return { ok: false, error: error ?? "Cấu hình API bị lỗi." };
       }
       if (mode === "mock") {
         const session = signInDemo(email, name);
@@ -206,14 +176,11 @@ export function AuthProvider({
         return { ok: true, error: null, user: nextUser };
       }
 
-      const client = createSupabaseBrowserClient();
-      if (!client) {
-        return { ok: false, error: "Không thể kết nối Supabase." };
-      }
-      const res = await signInWithSupabase(client, email, password);
+      const res = await loginWithEmailApi(email, password);
       if (res.ok && res.user) {
         setUser(res.user);
         setStatus("authenticated");
+        setError(null);
       }
       return res;
     },
@@ -221,25 +188,24 @@ export function AuthProvider({
   );
 
   const signInWithGoogle = useCallback(
-    async (nextPath?: string): Promise<AuthActionResult> => {
+    async (nextPath = "/dashboard"): Promise<AuthActionResult> => {
       if (mode === "error") {
-        return { ok: false, error: error ?? "Cấu hình Supabase bị lỗi." };
+        return { ok: false, error: error ?? "Cấu hình API bị lỗi." };
       }
       if (mode === "mock") {
         return {
           ok: false,
           error:
-            "Đăng nhập bằng Google chỉ khả dụng khi kết nối Supabase Auth (cấu hình VITE_SUPABASE_URL và VITE_SUPABASE_PUBLISHABLE_KEY).",
+            "Đăng nhập bằng Google chỉ khả dụng khi chạy với NestJS Backend (tắt chế độ Mock Mode).",
         };
       }
 
-      const client = createSupabaseBrowserClient();
-      if (!client) {
-        return { ok: false, error: "Không thể kết nối Supabase." };
+      if (typeof window === "undefined") {
+        return { ok: false, error: "Chỉ hỗ trợ đăng nhập Google trên trình duyệt." };
       }
 
-      const redirectTo = getAuthCallbackUrl(nextPath);
-      return signInWithGoogleSupabase(client, redirectTo);
+      window.location.assign(getGoogleAuthStartUrl(nextPath));
+      return { ok: true, error: null };
     },
     [mode, error],
   );
@@ -252,7 +218,7 @@ export function AuthProvider({
       preferredLevel: LearningLevel;
     }): Promise<AuthActionResult> => {
       if (mode === "error") {
-        return { ok: false, error: error ?? "Cấu hình Supabase bị lỗi." };
+        return { ok: false, error: error ?? "Cấu hình API bị lỗi." };
       }
       if (mode === "mock") {
         const session = registerDemo(params.name, params.email, params.preferredLevel);
@@ -267,21 +233,16 @@ export function AuthProvider({
         return { ok: true, error: null, user: nextUser };
       }
 
-      const client = createSupabaseBrowserClient();
-      if (!client) {
-        return { ok: false, error: "Không thể kết nối Supabase." };
-      }
-      const redirectTo = getAuthCallbackUrl();
-      const res = await signUpWithSupabase(client, {
+      const res = await registerWithEmailApi({
         email: params.email,
         password: params.password,
         displayName: params.name,
         preferredLevel: params.preferredLevel,
-        ...(redirectTo ? { redirectTo } : {}),
       });
-      if (res.ok && res.user && !res.requiresEmailConfirmation) {
+      if (res.ok && res.user) {
         setUser(res.user);
         setStatus("authenticated");
+        setError(null);
       }
       return res;
     },
@@ -295,48 +256,43 @@ export function AuthProvider({
       setStatus("unauthenticated");
       return { ok: true, error: null };
     }
-    const client = createSupabaseBrowserClient();
-    if (!client) return { ok: false, error: "Không thể kết nối Supabase." };
-    const res = await signOutFromSupabase(client);
-    if (res.ok) {
-      setUser(null);
-      setStatus("unauthenticated");
-    }
+    const res = await logoutApi();
+    setUser(null);
+    setStatus("unauthenticated");
     return res;
   }, [mode]);
 
   const requestPasswordReset = useCallback(
     async (email: string): Promise<AuthActionResult> => {
       if (mode === "mock") {
-        return {
-          ok: true,
-          error: null,
-        };
+        return { ok: true, error: null };
       }
-      const client = createSupabaseBrowserClient();
-      if (!client) return { ok: false, error: "Không thể kết nối Supabase." };
-      return sendSupabasePasswordReset(client, email, getPasswordResetRedirectUrl());
+      return requestPasswordResetApi(email);
     },
     [mode],
   );
 
   const updatePassword = useCallback(
-    async (newPassword: string): Promise<AuthActionResult> => {
+    async (
+      newPassword: string,
+      options?: { currentPassword?: string; resetToken?: string },
+    ): Promise<AuthActionResult> => {
       if (mode === "mock") {
         return { ok: true, error: null };
       }
-      const client = createSupabaseBrowserClient();
-      if (!client) return { ok: false, error: "Không thể kết nối Supabase." };
-      return updateSupabasePassword(client, newPassword);
+      if (options?.resetToken) {
+        return confirmPasswordResetApi(options.resetToken, newPassword);
+      }
+      return changePasswordApi(newPassword, options?.currentPassword);
     },
     [mode],
   );
 
   const retryConnection = useCallback(async () => {
-    if (mode === "supabase") {
-      await initSupabase();
+    if (mode === "api") {
+      await initApiSession();
     }
-  }, [mode, initSupabase]);
+  }, [mode, initApiSession]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -377,7 +333,7 @@ export function useAuth(): AuthContextValue {
 }
 
 /**
- * Guards authenticated workspace routes in Supabase Mode.
+ * Guards authenticated workspace routes in API Mode.
  * In Mock Mode, preserves local guest access so offline/demo learning works seamlessly.
  */
 export function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -390,9 +346,9 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
           <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
             <AlertCircle className="size-6" aria-hidden="true" />
           </span>
-          <h1 className="font-display text-xl font-bold">Lỗi kết nối Supabase</h1>
+          <h1 className="font-display text-xl font-bold">Lỗi kết nối máy chủ VocabUp</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            {error ?? "Không thể kết nối hoặc cấu hình Supabase chưa hợp lệ."}
+            {error ?? "Không thể kết nối Backend API hoặc cơ sở dữ liệu PostgreSQL."}
           </p>
           <div className="mt-5 flex justify-center gap-2">
             <Button type="button" onClick={() => void retryConnection()}>
@@ -431,8 +387,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
           </span>
           <h1 className="font-display text-xl font-bold">Vui lòng đăng nhập để tiếp tục</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Ứng dụng đang chạy ở chế độ Supabase Cloud. Đăng nhập để đồng bộ tiến độ học tập, sổ
-            tay và lộ trình cá nhân của bạn.
+            Đăng nhập bằng Google hoặc tài khoản email để đồng bộ tiến độ học tập, sổ tay và lộ trình cá nhân của bạn.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             <Button asChild>

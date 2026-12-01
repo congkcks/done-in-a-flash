@@ -42,8 +42,8 @@ function LoginPage() {
         setFeedback({
           type: "success",
           text:
-            mode === "supabase"
-              ? "Đã gửi email đặt lại mật khẩu. Vui lòng kiểm tra hộp thư của bạn."
+            mode === "api"
+              ? "Nếu email tồn tại, liên kết đặt lại mật khẩu đã được ghi nhận."
               : "Chế độ cục bộ không yêu cầu email đặt lại mật khẩu.",
         });
       } else {
@@ -101,16 +101,16 @@ function LoginPage() {
           <div className="mb-6">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-sage-soft px-3 py-1 text-xs font-semibold text-primary">
               <Sparkles className="size-3.5" aria-hidden="true" />
-              {mode === "supabase" ? "Đăng nhập Supabase Cloud" : "Phiên học mô phỏng cục bộ"}
+              {mode === "api" ? "Đăng nhập tài khoản VocabUp" : "Phiên học mô phỏng cục bộ"}
             </span>
             <h1 className="mt-3 font-display text-2xl font-bold">
               {forgotMode ? "Khôi phục mật khẩu" : "Chào mừng bạn quay lại"}
             </h1>
             <p className="mt-1.5 text-sm text-muted-foreground">
               {forgotMode
-                ? "Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu."
-                : mode === "supabase"
-                  ? "Đăng nhập bằng tài khoản Supabase để đồng bộ lộ trình, sổ tay và SRS trên mọi thiết bị."
+                ? "Nhập email đã đăng ký để nhận hướng dẫn đặt lại mật khẩu."
+                : mode === "api"
+                  ? "Đăng nhập bằng Google hoặc email để đồng bộ lộ trình, sổ tay và SRS trên mọi thiết bị."
                   : "Chọn hồ sơ cục bộ theo email để tách riêng tiến độ học trên trình duyệt này."}
             </p>
           </div>
@@ -158,9 +158,9 @@ function LoginPage() {
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
                   <label htmlFor="login-password" className="block text-sm font-medium">
-                    {mode === "supabase" ? "Mật khẩu" : "Mật khẩu (tùy chọn cho chế độ cục bộ)"}
+                    {mode === "api" ? "Mật khẩu" : "Mật khẩu (tùy chọn cho chế độ cục bộ)"}
                   </label>
-                  {mode === "supabase" ? (
+                  {mode === "api" ? (
                     <button
                       type="button"
                       onClick={() => {
@@ -176,7 +176,7 @@ function LoginPage() {
                 <Input
                   id="login-password"
                   type="password"
-                  required={mode === "supabase"}
+                  required={mode === "api"}
                   value={password}
                   placeholder="••••••••"
                   onChange={(e) => setPassword(e.target.value)}

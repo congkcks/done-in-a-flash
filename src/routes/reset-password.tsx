@@ -35,8 +35,13 @@ function ResetPasswordPage() {
       return;
     }
 
+    const token =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("token") ?? undefined
+        : undefined;
+
     setSubmitting(true);
-    const res = await updatePassword(password);
+    const res = await updatePassword(password, token ? { resetToken: token } : undefined);
     setSubmitting(false);
     if (!res.ok) {
       setError(res.error ?? "Không thể cập nhật mật khẩu.");

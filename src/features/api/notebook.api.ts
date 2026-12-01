@@ -1,3 +1,10 @@
+import { apiRequest } from "@/features/api/http-client";
+import {
+  enqueueCloudMutation,
+  getCloudSnapshot,
+  updateCloudSnapshot,
+} from "@/features/api/sync.service";
+import { createVocabularyRepository } from "@/features/mock/vocabulary.mock";
 import type { NotebookQuery, NotebookRepository } from "@/features/notebook/notebook.repository";
 import { createEmptyLearningRecord, toWordProgress } from "@/features/shared/learning-rules";
 import { mapLegacyWordId } from "@/features/shared/storage";
@@ -7,14 +14,7 @@ import type {
   VocabularyWithProgress,
   WordProgress,
 } from "@/features/shared/types";
-import type { TypedSupabaseClient } from "@/features/supabase/client";
-import {
-  enqueueCloudMutation,
-  getCloudSnapshot,
-  updateCloudSnapshot,
-} from "@/features/supabase/sync.service";
 import { getVocabularyStoreSnapshot } from "@/features/vocabulary/vocabulary.loader";
-import { createVocabularyRepository } from "@/features/mock/vocabulary.mock";
 import { normalizeSearchText } from "@/features/vocabulary/vocabulary.normalizer";
 
 function resolveValidEntryId(wordId: string): string | null {
@@ -25,9 +25,7 @@ function resolveValidEntryId(wordId: string): string | null {
   return store.indexes.byId.has(mapped) ? mapped : null;
 }
 
-export function createSupabaseNotebookRepository(
-  getClient: () => TypedSupabaseClient | null,
-): NotebookRepository {
+export function createApiNotebookRepository(): NotebookRepository {
   const vocabRepo = createVocabularyRepository({
     getState: () => {
       const snap = getCloudSnapshot();
@@ -127,38 +125,19 @@ export function createSupabaseNotebookRepository(
         },
       }));
 
-      void enqueueCloudMutation(getClient(), {
+      void enqueueCloudMutation({
         id: `nb-save-${resolvedId}-${Date.now()}`,
         kind: "upsert",
         description: `Lưu từ "${resolvedId}" vào sổ tay`,
-        run: async (client, userId) => {
-          const { error } = await client.from("notebook_entries").upsert(
-            {
-              user_id: userId,
-              vocabulary_id: resolvedId,
+        run: async () => {
+          await apiRequest(`/api/notebook/words/${encodeURIComponent(resolvedId)}`, {
+            method: "PUT",
+            body: JSON.stringify({
               note: nextRecord.note,
-              saved_at: nextRecord.savedAt,
-            },
-            { onConflict: "user_id,vocabulary_id" },
-          );
-          if (error) throw error;
-
-          if (options.collectionIds !== undefined) {
-            await client
-              .from("notebook_collection_items")
-              .delete()
-              .eq("user_id", userId)
-              .eq("vocabulary_id", resolvedId);
-            if (options.collectionIds.length > 0) {
-              const rows = options.collectionIds.map((collectionId) => ({
-                collection_id: collectionId,
-                vocabulary_id: resolvedId,
-                user_id: userId,
-              }));
-              const { error: colErr } = await client.from("notebook_collection_items").insert(rows);
-              if (colErr) throw colErr;
-            }
-          }
+              savedAt: nextRecord.savedAt,
+              ...(options.collectionIds !== undefined ? { collectionIds: options.collectionIds } : {}),
+            }),
+          });
         },
       });
 
@@ -176,23 +155,14 @@ export function createSupabaseNotebookRepository(
         return { ...prev, notebookRecords: next };
       });
 
-      void enqueueCloudMutation(getClient(), {
+      void enqueueCloudMutation({
         id: `nb-del-${resolvedId}-${Date.now()}`,
         kind: "delete",
         description: `Xóa từ "${resolvedId}" khỏi sổ tay`,
-        run: async (client, userId) => {
-          await client
-            .from("notebook_collection_items")
-            .delete()
-            .eq("user_id", userId)
-            .eq("vocabulary_id", resolvedId);
-
-          const { error } = await client
-            .from("notebook_entries")
-            .delete()
-            .eq("user_id", userId)
-            .eq("vocabulary_id", resolvedId);
-          if (error) throw error;
+        run: async () => {
+          await apiRequest(`/api/notebook/words/${encodeURIComponent(resolvedId)}`, {
+            method: "DELETE",
+          });
         },
       });
 
@@ -226,18 +196,19 @@ export function createSupabaseNotebookRepository(
         notebookCollections: [...prev.notebookCollections, collection],
       }));
 
-      void enqueueCloudMutation(getClient(), {
+      void enqueueCloudMutation({
         id: `nb-col-${collection.id}`,
         kind: "upsert",
         description: `Tạo bộ sưu tập "${cleanName}"`,
-        run: async (client, userId) => {
-          const { error } = await client.from("notebook_collections").insert({
-            id: collection.id,
-            user_id: userId,
-            name: collection.name,
-            description: collection.description ?? null,
+        run: async () => {
+          await apiRequest("/api/notebook/collections", {
+            method: "POST",
+            body: JSON.stringify({
+              id: collection.id,
+              name: collection.name,
+              description: collection.description ?? null,
+            }),
           });
-          if (error) throw error;
         },
       });
 
