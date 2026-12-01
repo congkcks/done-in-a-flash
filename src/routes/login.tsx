@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ChevronRight, KeyRound, Sparkles } from "lucide-react";
 
+import { AuthEmailDivider, GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
 import { VocabUpLogo } from "@/components/brand/VocabUpBrand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,11 +20,12 @@ export const Route = createFileRoute("/login")({
 
 function LoginPage() {
   const navigate = useNavigate();
-  const { mode, signIn, requestPasswordReset, error: authError } = useAuth();
+  const { mode, signIn, signInWithGoogle, requestPasswordReset, error: authError } = useAuth();
   const [email, setEmail] = useState(mode === "mock" ? "minhanh@vocabup.demo" : "");
   const [password, setPassword] = useState("");
   const [forgotMode, setForgotMode] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "error" | "success"; text: string } | null>(
     null,
   );
@@ -65,6 +67,19 @@ function LoginPage() {
     setSubmitting(false);
     if (res.ok) {
       void navigate({ to: "/dashboard" });
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    setFeedback(null);
+    setGoogleLoading(true);
+    const res = await signInWithGoogle("/dashboard");
+    if (!res.ok) {
+      setGoogleLoading(false);
+      setFeedback({
+        type: "error",
+        text: res.error ?? "Không thể kết nối tới Google Sign-In.",
+      });
     }
   }
 
@@ -111,6 +126,17 @@ function LoginPage() {
             >
               {feedback?.text ?? authError}
             </div>
+          ) : null}
+
+          {!forgotMode ? (
+            <>
+              <GoogleAuthButton
+                loading={googleLoading}
+                disabled={submitting}
+                onClick={() => void handleGoogleSignIn()}
+              />
+              <AuthEmailDivider />
+            </>
           ) : null}
 
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">

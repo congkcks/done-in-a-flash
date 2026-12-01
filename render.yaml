@@ -14,3 +14,5 @@ services:
         sync: false
       - key: VITE_SUPABASE_PUBLISHABLE_KEY
         sync: false
+      - key: VITE_APP_URL
+        sync: false

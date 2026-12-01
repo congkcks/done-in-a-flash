@@ -256,10 +256,143 @@ export function resolveLearningRecordConflict(
   };
 }
 
+export interface CloudAuthProfileSeed {
+  displayName?: string | undefined;
+  avatarUrl?: string | null | undefined;
+}
+
+function isDefaultTriggerDisplayName(currentName: string, email: string): boolean {
+  const trimmed = currentName.trim();
+  const emailPrefix = email.split("@")[0]?.trim() ?? "";
+  return !trimmed || trimmed === "Học viên VocabUp" || (Boolean(emailPrefix) && trimmed === emailPrefix);
+}
+
+/**
+ * Ensures a newly authenticated user (e.g. first Google OAuth login) has an idempotent
+ * `profiles` + `user_preferences` row enriched with OAuth display name / avatar without ever
+ * overwriting fields the learner already customized on subsequent logins.
+ */
+async function ensureFirstTimeCloudProfile(
+  client: TypedSupabaseClient,
+  userId: string,
+  email: string,
+  existingRow: {
+    id: string;
+    display_name: string;
+    avatar_url: string | null;
+    english_level: UserProfile["englishLevel"];
+    target_level: UserProfile["targetLevel"];
+    learning_purpose: string | null;
+    timezone: string;
+    onboarding_completed: boolean;
+    created_at: string;
+    updated_at: string;
+  } | null,
+  authSeed?: CloudAuthProfileSeed,
+): Promise<UserProfile> {
+  const emailFallback = email.split("@")[0]?.trim() || "Học viên VocabUp";
+  const seedName = authSeed?.displayName?.trim();
+  const resolvedSeedName = seedName && seedName.length > 0 ? seedName : emailFallback;
+  const resolvedSeedAvatar = authSeed?.avatarUrl ?? null;
+
+  if (!existingRow) {
+    const { data: upserted } = await client
+      .from("profiles")
+      .upsert(
+        {
+          id: userId,
+          display_name: resolvedSeedName,
+          avatar_url: resolvedSeedAvatar,
+          english_level: "A1",
+          target_level: "B1",
+          learning_purpose: "general",
+          onboarding_completed: false,
+        },
+        { onConflict: "id", ignoreDuplicates: true },
+      )
+      .select("*")
+      .maybeSingle();
+
+    await client
+      .from("user_preferences")
+      .upsert({ user_id: userId }, { onConflict: "user_id", ignoreDuplicates: true });
+
+    if (upserted) {
+      return {
+        id: upserted.id,
+        displayName: upserted.display_name,
+        avatarUrl: upserted.avatar_url,
+        englishLevel: upserted.english_level,
+        targetLevel: upserted.target_level,
+        learningPurpose: (upserted.learning_purpose as UserProfile["learningPurpose"]) ?? "general",
+        timezone: upserted.timezone,
+        onboardingCompleted: upserted.onboarding_completed,
+        createdAt: upserted.created_at,
+        updatedAt: upserted.updated_at,
+      };
+    }
+
+    const fallback = createDefaultCloudProfile(userId, resolvedSeedName);
+    fallback.avatarUrl = resolvedSeedAvatar;
+    return fallback;
+  }
+
+  // Enrich only missing/default fields created by DB trigger before onboarding; never overwrite user edits.
+  const shouldFillName =
+    !existingRow.onboarding_completed &&
+    Boolean(seedName) &&
+    isDefaultTriggerDisplayName(existingRow.display_name, email) &&
+    seedName !== existingRow.display_name;
+
+  const shouldFillAvatar = existingRow.avatar_url === null && Boolean(resolvedSeedAvatar);
+
+  if (shouldFillName || shouldFillAvatar) {
+    const patch: { display_name?: string; avatar_url?: string | null } = {};
+    if (shouldFillName && seedName) patch.display_name = seedName;
+    if (shouldFillAvatar && resolvedSeedAvatar) patch.avatar_url = resolvedSeedAvatar;
+
+    const { data: updatedRow } = await client
+      .from("profiles")
+      .update(patch)
+      .eq("id", userId)
+      .select("*")
+      .maybeSingle();
+
+    if (updatedRow) {
+      return {
+        id: updatedRow.id,
+        displayName: updatedRow.display_name,
+        avatarUrl: updatedRow.avatar_url,
+        englishLevel: updatedRow.english_level,
+        targetLevel: updatedRow.target_level,
+        learningPurpose: (updatedRow.learning_purpose as UserProfile["learningPurpose"]) ?? "general",
+        timezone: updatedRow.timezone,
+        onboardingCompleted: updatedRow.onboarding_completed,
+        createdAt: updatedRow.created_at,
+        updatedAt: updatedRow.updated_at,
+      };
+    }
+  }
+
+  return {
+    id: existingRow.id,
+    displayName: existingRow.display_name,
+    avatarUrl: existingRow.avatar_url,
+    englishLevel: existingRow.english_level,
+    targetLevel: existingRow.target_level,
+    learningPurpose: (existingRow.learning_purpose as UserProfile["learningPurpose"]) ?? "general",
+    timezone: existingRow.timezone,
+    onboardingCompleted: existingRow.onboarding_completed,
+    createdAt: existingRow.created_at,
+    updatedAt: existingRow.updated_at,
+  };
+}
+
 export async function hydrateCloudUser(
   client: TypedSupabaseClient,
   userId: string,
   email: string,
+  authSeed?: CloudAuthProfileSeed,
 ): Promise<CloudUserSnapshot> {
   updateCloudSnapshot((prev) => ({
     ...prev,
@@ -332,21 +465,13 @@ export async function hydrateCloudUser(
         .limit(10),
     ]);
 
-    const profileRow = profileRes.data;
-    const profile: UserProfile = profileRow
-      ? {
-          id: profileRow.id,
-          displayName: profileRow.display_name,
-          avatarUrl: profileRow.avatar_url,
-          englishLevel: profileRow.english_level,
-          targetLevel: profileRow.target_level,
-          learningPurpose: (profileRow.learning_purpose as UserProfile["learningPurpose"]) ?? "general",
-          timezone: profileRow.timezone,
-          onboardingCompleted: profileRow.onboarding_completed,
-          createdAt: profileRow.created_at,
-          updatedAt: profileRow.updated_at,
-        }
-      : createDefaultCloudProfile(userId, email.split("@")[0] || "Học viên VocabUp");
+    const profile = await ensureFirstTimeCloudProfile(
+      client,
+      userId,
+      email,
+      profileRes.data,
+      authSeed,
+    );
 
     const prefRow = prefsRes.data;
     const notifRaw = (prefRow?.notification_preferences ?? {}) as Record<string, unknown>;

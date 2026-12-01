@@ -114,7 +114,10 @@ export function RepositoryProvider({
     if (status === "authenticated" && user) {
       const client = createSupabaseBrowserClient();
       if (client) {
-        void hydrateCloudUser(client, user.id, user.email);
+        void hydrateCloudUser(client, user.id, user.email, {
+          displayName: user.displayName,
+          avatarUrl: user.avatarUrl ?? null,
+        });
       }
     } else if (status === "unauthenticated") {
       resetCloudSnapshot();

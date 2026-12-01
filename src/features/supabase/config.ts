@@ -4,6 +4,7 @@ export interface SupabaseEnvInput {
   url?: string | undefined;
   publishableKey?: string | undefined;
   anonKey?: string | undefined;
+  appUrl?: string | undefined;
 }
 
 export interface SupabaseConfigStatus {
@@ -44,7 +45,68 @@ export function readViteSupabaseEnv(): SupabaseEnvInput {
     url: env["VITE_SUPABASE_URL"],
     publishableKey: env["VITE_SUPABASE_PUBLISHABLE_KEY"],
     anonKey: env["VITE_SUPABASE_ANON_KEY"],
+    appUrl: env["VITE_APP_URL"],
   };
+}
+
+/**
+ * Resolves a safe internal path to redirect to after authentication.
+ * Rejects external URLs, protocol-relative paths (`//...`), and control/backslash characters.
+ */
+export function sanitizeInternalRedirectPath(
+  rawPath: string | null | undefined,
+  fallback = "/dashboard",
+): string {
+  if (!rawPath) return fallback;
+  const trimmed = rawPath.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) {
+    return fallback;
+  }
+  try {
+    const parsed = new URL(trimmed, "https://vocabup.local");
+    if (parsed.origin !== "https://vocabup.local") {
+      return fallback;
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return fallback;
+  }
+}
+
+export function resolveAppOrigin(overrideAppUrl?: string): string {
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return window.location.origin.replace(/\/+$/, "");
+  }
+  const candidate = (overrideAppUrl ?? readViteSupabaseEnv().appUrl ?? "").trim();
+  if (candidate) {
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+        return parsed.origin;
+      }
+    } catch {
+      // Ignore malformed VITE_APP_URL
+    }
+  }
+  return "";
+}
+
+export function getAuthCallbackUrl(nextPath?: string, overrideAppUrl?: string): string | undefined {
+  const origin = resolveAppOrigin(overrideAppUrl);
+  if (!origin) return undefined;
+  const url = new URL("/auth/callback", origin);
+  if (nextPath) {
+    const safeNext = sanitizeInternalRedirectPath(nextPath, "");
+    if (safeNext && safeNext !== "/dashboard") {
+      url.searchParams.set("next", safeNext);
+    }
+  }
+  return url.toString();
+}
+
+export function getPasswordResetRedirectUrl(overrideAppUrl?: string): string | undefined {
+  const origin = resolveAppOrigin(overrideAppUrl);
+  return origin ? `${origin}/reset-password` : undefined;
 }
 
 /**

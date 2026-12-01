@@ -21,6 +21,7 @@ import {
 import type { LearningLevel } from "@/features/shared/types";
 import {
   sendSupabasePasswordReset,
+  signInWithGoogleSupabase,
   signInWithSupabase,
   signOutFromSupabase,
   signUpWithSupabase,
@@ -34,7 +35,11 @@ import {
   diagnoseSupabaseConnection,
   getSupabaseConfig,
 } from "@/features/supabase/client";
-import type { AppOperatingMode } from "@/features/supabase/config";
+import {
+  getAuthCallbackUrl,
+  getPasswordResetRedirectUrl,
+  type AppOperatingMode,
+} from "@/features/supabase/config";
 
 export type AuthLifecycleStatus = "loading" | "authenticated" | "unauthenticated" | "error";
 
@@ -45,6 +50,7 @@ export interface AuthContextValue {
   error: string | null;
   schemaReady: boolean;
   signIn: (email: string, password: string, name?: string) => Promise<AuthActionResult>;
+  signInWithGoogle: (nextPath?: string) => Promise<AuthActionResult>;
   register: (params: {
     name: string;
     email: string;
@@ -64,6 +70,7 @@ const defaultAuthContext: AuthContextValue = {
   error: null,
   schemaReady: false,
   signIn: async () => ({ ok: false, error: "AuthProvider chưa được khởi tạo." }),
+  signInWithGoogle: async () => ({ ok: false, error: "AuthProvider chưa được khởi tạo." }),
   register: async () => ({ ok: false, error: "AuthProvider chưa được khởi tạo." }),
   signOut: async () => ({ ok: false, error: "AuthProvider chưa được khởi tạo." }),
   requestPasswordReset: async () => ({ ok: false, error: "AuthProvider chưa được khởi tạo." }),
@@ -213,6 +220,30 @@ export function AuthProvider({
     [mode, error],
   );
 
+  const signInWithGoogle = useCallback(
+    async (nextPath?: string): Promise<AuthActionResult> => {
+      if (mode === "error") {
+        return { ok: false, error: error ?? "Cấu hình Supabase bị lỗi." };
+      }
+      if (mode === "mock") {
+        return {
+          ok: false,
+          error:
+            "Đăng nhập bằng Google chỉ khả dụng khi kết nối Supabase Auth (cấu hình VITE_SUPABASE_URL và VITE_SUPABASE_PUBLISHABLE_KEY).",
+        };
+      }
+
+      const client = createSupabaseBrowserClient();
+      if (!client) {
+        return { ok: false, error: "Không thể kết nối Supabase." };
+      }
+
+      const redirectTo = getAuthCallbackUrl(nextPath);
+      return signInWithGoogleSupabase(client, redirectTo);
+    },
+    [mode, error],
+  );
+
   const register = useCallback(
     async (params: {
       name: string;
@@ -240,13 +271,13 @@ export function AuthProvider({
       if (!client) {
         return { ok: false, error: "Không thể kết nối Supabase." };
       }
-      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const redirectTo = getAuthCallbackUrl();
       const res = await signUpWithSupabase(client, {
         email: params.email,
         password: params.password,
         displayName: params.name,
         preferredLevel: params.preferredLevel,
-        ...(origin ? { redirectTo: `${origin}/auth/callback` } : {}),
+        ...(redirectTo ? { redirectTo } : {}),
       });
       if (res.ok && res.user && !res.requiresEmailConfirmation) {
         setUser(res.user);
@@ -284,12 +315,7 @@ export function AuthProvider({
       }
       const client = createSupabaseBrowserClient();
       if (!client) return { ok: false, error: "Không thể kết nối Supabase." };
-      const origin = typeof window !== "undefined" ? window.location.origin : "";
-      return sendSupabasePasswordReset(
-        client,
-        email,
-        origin ? `${origin}/reset-password` : undefined,
-      );
+      return sendSupabasePasswordReset(client, email, getPasswordResetRedirectUrl());
     },
     [mode],
   );
@@ -320,6 +346,7 @@ export function AuthProvider({
       error,
       schemaReady,
       signIn,
+      signInWithGoogle,
       register,
       signOut,
       requestPasswordReset,
@@ -333,6 +360,7 @@ export function AuthProvider({
       error,
       schemaReady,
       signIn,
+      signInWithGoogle,
       register,
       signOut,
       requestPasswordReset,

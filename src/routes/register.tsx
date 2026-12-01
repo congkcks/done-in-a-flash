@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Check, ChevronRight, MailCheck } from "lucide-react";
 
+import { AuthEmailDivider, GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
 import { VocabUpLogo } from "@/components/brand/VocabUpBrand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,15 +32,26 @@ export const Route = createFileRoute("/register")({
 
 function RegisterPage() {
   const navigate = useNavigate();
-  const { mode, register } = useAuth();
+  const { mode, register, signInWithGoogle } = useAuth();
   const { progress } = useRepositories();
   const [name, setName] = useState(mode === "mock" ? "Minh Anh" : "");
   const [email, setEmail] = useState(mode === "mock" ? "minhanh@vocabup.demo" : "");
   const [password, setPassword] = useState("");
   const [selectedLevel, setSelectedLevel] = useState<LearningLevel>("A1");
   const [submitting, setSubmitting] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [pendingConfirmation, setPendingConfirmation] = useState(false);
+
+  async function handleGoogleRegister() {
+    setErrorText(null);
+    setGoogleLoading(true);
+    const res = await signInWithGoogle("/dashboard");
+    if (!res.ok) {
+      setGoogleLoading(false);
+      setErrorText(res.error ?? "Không thể khởi tạo đăng ký với Google.");
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -120,6 +132,13 @@ function RegisterPage() {
                   {errorText}
                 </div>
               ) : null}
+
+              <GoogleAuthButton
+                loading={googleLoading}
+                disabled={submitting}
+                onClick={() => void handleGoogleRegister()}
+              />
+              <AuthEmailDivider />
 
               <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
                 <div>

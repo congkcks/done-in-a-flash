@@ -5,8 +5,10 @@ import { AlertCircle, ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
 import { VocabUpLogo } from "@/components/brand/VocabUpBrand";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/auth-context";
-import { useRepositories } from "@/features/repositories";
+import { mapSupabaseAuthError, toAuthUser } from "@/features/supabase/auth.supabase";
 import { createSupabaseBrowserClient } from "@/features/supabase/client";
+import { sanitizeInternalRedirectPath } from "@/features/supabase/config";
+import { hydrateCloudUser } from "@/features/supabase/sync.service";
 
 export const Route = createFileRoute("/auth/callback")({
   head: () => ({
@@ -15,10 +17,29 @@ export const Route = createFileRoute("/auth/callback")({
   component: AuthCallbackPage,
 });
 
+function readOAuthParams() {
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashRaw = window.location.hash.startsWith("#")
+    ? window.location.hash.slice(1)
+    : window.location.hash;
+  const hashParams = new URLSearchParams(hashRaw);
+
+  const errorCode =
+    searchParams.get("error") ??
+    searchParams.get("error_code") ??
+    hashParams.get("error") ??
+    hashParams.get("error_code");
+  const errorDescription =
+    searchParams.get("error_description") ?? hashParams.get("error_description");
+  const code = searchParams.get("code");
+  const nextPath = sanitizeInternalRedirectPath(searchParams.get("next"), "/dashboard");
+
+  return { errorCode, errorDescription, code, nextPath };
+}
+
 function AuthCallbackPage() {
   const navigate = useNavigate();
   const { mode } = useAuth();
-  const { personalization } = useRepositories();
   const [state, setState] = useState<"loading" | "success" | "error">("loading");
   const [message, setMessage] = useState("Đang xác thực phiên đăng nhập...");
 
@@ -36,44 +57,75 @@ function AuthCallbackPage() {
       return;
     }
 
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("code");
-    const errDesc = params.get("error_description");
+    const { errorCode, errorDescription, code, nextPath } = readOAuthParams();
 
-    if (errDesc) {
+    if (errorCode || errorDescription) {
+      const combined = [errorCode, errorDescription].filter(Boolean).join(": ");
       setState("error");
-      setMessage(errDesc);
+      setMessage(mapSupabaseAuthError(combined));
+      window.history.replaceState({}, document.title, window.location.pathname);
       return;
     }
 
+    let cancelled = false;
+
     async function completeAuth() {
       if (!client) return;
-      if (code) {
-        const { error } = await client.auth.exchangeCodeForSession(code);
-        if (error) {
-          setState("error");
-          setMessage(`Xác thực thất bại: ${error.message}`);
+
+      // With detectSessionInUrl: true, Supabase initializes PKCE exchange automatically.
+      // Check existing/initialized session first before exchanging `code` manually to avoid double-consumption.
+      let { data, error } = await client.auth.getSession();
+
+      if (!data.session && code) {
+        const exchanged = await client.auth.exchangeCodeForSession(code);
+        if (exchanged.error) {
+          if (!cancelled) {
+            setState("error");
+            setMessage(mapSupabaseAuthError(exchanged.error.message));
+          }
           return;
         }
+        ({ data, error } = await client.auth.getSession());
       }
 
-      const { data, error } = await client.auth.getSession();
-      if (error || !data.session) {
-        setState("error");
-        setMessage(error?.message ?? "Không thể khôi phục phiên đăng nhập.");
+      if (typeof window !== "undefined" && (window.location.search || window.location.hash)) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+
+      if (error || !data.session?.user) {
+        if (!cancelled) {
+          setState("error");
+          setMessage(
+            error
+              ? mapSupabaseAuthError(error.message)
+              : "Không thể khôi phục phiên đăng nhập. Vui lòng thử đăng nhập lại.",
+          );
+        }
         return;
       }
 
+      const authUser = toAuthUser(data.session.user);
+      await hydrateCloudUser(client, authUser.id, authUser.email, {
+        displayName: authUser.displayName,
+        avatarUrl: authUser.avatarUrl ?? null,
+      });
+
+      if (cancelled) return;
       setState("success");
-      setMessage("Xác thực thành công! Đang chuyển hướng...");
-      const profile = personalization.getProfile();
+      setMessage("Xác thực thành công! Đang chuyển tới Dashboard...");
       window.setTimeout(() => {
-        void navigate({ to: profile.onboardingCompleted ? "/dashboard" : "/onboarding" });
-      }, 600);
+        if (!cancelled) {
+          void navigate({ to: nextPath });
+        }
+      }, 450);
     }
 
     void completeAuth();
-  }, [mode, navigate, personalization]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, navigate]);
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
@@ -98,7 +150,9 @@ function AuthCallbackPage() {
             <AlertCircle className="mx-auto mb-4 size-8 text-destructive" aria-hidden="true" />
           )}
           <h1 className="font-display text-xl font-bold">Xác thực VocabUp</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{message}</p>
+          <p className="mt-2 text-sm text-muted-foreground" role={state === "error" ? "alert" : "status"}>
+            {message}
+          </p>
           {state !== "loading" ? (
             <div className="mt-6 flex justify-center gap-2">
               <Button asChild>
