@@ -7,7 +7,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AuthProvider } from "@/features/auth/auth-context";
@@ -213,6 +213,11 @@ describe("VocabUp Integrated UI flows", () => {
 
     expect(await screen.findByText(/Chào buổi sáng, Minh Anh/i)).toBeInTheDocument();
     expect(screen.getByText(/0\/3\.522/i)).toBeInTheDocument();
+
+    const sidebar = screen.getByRole("complementary", { name: "Điều hướng chính" });
+    expect(within(sidebar).queryByText(/Mục tiêu hôm nay/i)).not.toBeInTheDocument();
+    expect(within(sidebar).queryByText(/NestJS|PostgreSQL|Mock Mode/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Mục tiêu mỗi ngày" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "TOEIC" }));
     expect(await screen.findByText("Công sở & Cuộc họp TOEIC")).toBeInTheDocument();
