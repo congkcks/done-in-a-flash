@@ -8,6 +8,7 @@ describe("App routing", () => {
   const routesToVerify = [
     "/",
     "/dashboard",
+    "/donate",
     "/login",
     "/register",
     "/auth/callback",

@@ -251,7 +251,7 @@ export function HomePage() {
             <span>VocabUp<span className="home-brand-dot">.</span></span>
           </Link>
           <nav className="home-footer-nav" aria-label="Liên kết cuối trang">
-            <a href="#how-it-works">Cách học</a><a href="#learning-path">Lộ trình</a><Link to="/dashboard">Trải nghiệm</Link>
+            <a href="#how-it-works">Cách học</a><a href="#learning-path">Lộ trình</a><Link to="/dashboard">Trải nghiệm</Link><Link to="/donate">Ủng hộ</Link>
           </nav>
           <p className="home-footer-note">Học thông minh — Tiến bộ mỗi ngày.</p>
         </div>

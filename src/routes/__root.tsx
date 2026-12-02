@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/features/auth/auth-context";
 import { RepositoryProvider } from "@/features/repositories";
 
@@ -147,6 +148,7 @@ function RootComponent() {
         <RepositoryProvider>
           {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
           <Outlet />
+          <Toaster position="bottom-right" richColors />
         </RepositoryProvider>
       </AuthProvider>
     </QueryClientProvider>

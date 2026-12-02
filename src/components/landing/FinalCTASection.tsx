@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, Coffee } from "lucide-react";
 
 import { useAuth } from "@/features/auth/auth-context";
 import { useDemoAuth } from "@/features/shared/demo-auth";
@@ -75,6 +75,17 @@ export function FinalCTASection() {
             <span>Chuẩn học thuật Oxford &amp; Cambridge</span>
           </div>
         </div>
+
+        <p className="ed-body-sm text-ed-primary-fixed-dim">
+          VocabUp được xây dựng miễn phí cho cộng đồng.{" "}
+          <Link
+            to="/donate"
+            className="inline-flex items-center gap-1.5 font-semibold text-ed-secondary-fixed underline-offset-4 hover:underline"
+          >
+            <Coffee className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Mời tác giả một ly cà phê nhỏ</span>
+          </Link>
+        </p>
       </div>
     </section>
   );

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Download, KeyRound, Save, Trash2, Upload, UserCog } from "lucide-react";
+import { Coffee, Download, KeyRound, Save, Trash2, Upload, UserCog } from "lucide-react";
 
 import { AppShell } from "@/components/layout/AppShell";
 import {
@@ -414,6 +414,22 @@ function ProfilePage() {
                 </AlertDialog>
               ) : null}
             </div>
+          </section>
+
+          <section className="dashboard-card space-y-3 p-6">
+            <div className="flex items-center gap-2">
+              <Coffee className="size-4 text-primary" aria-hidden="true" />
+              <h2 className="font-display text-base font-bold">Đồng hành cùng VocabUp</h2>
+            </div>
+            <p className="text-xs leading-5 text-muted-foreground">
+              VocabUp luôn miễn phí cho mọi người học. Nếu thấy hữu ích, bạn có thể mời tác giả một
+              ly cà phê nhỏ hoàn toàn tự nguyện.
+            </p>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/donate">
+                <Coffee className="size-4" aria-hidden="true" /> Ủng hộ VocabUp
+              </Link>
+            </Button>
           </section>
         </div>
       </div>

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { Leaf } from "lucide-react";
+import { Coffee, Leaf } from "lucide-react";
 
 import { VocabUpLogo } from "@/components/brand/VocabUpBrand";
 
@@ -45,23 +45,32 @@ export function Footer() {
               >
                 Vũ trụ từ vựng
               </Link>
-              <a
-                href="#chapter-06"
+              <Link
+                to="/"
+                hash="chapter-06"
                 className="ed-body-sm text-ed-primary-fixed-dim no-underline transition-colors hover:text-ed-on-primary"
               >
                 Cây tri thức
-              </a>
-              <a
-                href="#chapter-05"
+              </Link>
+              <Link
+                to="/"
+                hash="chapter-05"
                 className="ed-body-sm text-ed-primary-fixed-dim no-underline transition-colors hover:text-ed-on-primary"
               >
                 Lộ trình học tập
-              </a>
+              </Link>
               <Link
                 to="/flashcards"
                 className="ed-body-sm text-ed-primary-fixed-dim no-underline transition-colors hover:text-ed-on-primary"
               >
                 Thẻ từ vựng Studio
+              </Link>
+              <Link
+                to="/donate"
+                className="inline-flex w-fit items-center gap-1.5 ed-body-sm text-ed-secondary-fixed no-underline transition-colors hover:text-ed-on-primary"
+              >
+                <Coffee className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Ủng hộ VocabUp</span>
               </Link>
             </div>
           </div>
@@ -77,12 +86,13 @@ export function Footer() {
               >
                 Lặp lại ngắt quãng (SRS)
               </Link>
-              <a
-                href="#chapter-03"
+              <Link
+                to="/"
+                hash="chapter-03"
                 className="ed-body-sm text-ed-primary-fixed-dim no-underline transition-colors hover:text-ed-on-primary"
               >
                 Ngữ cảnh văn chương
-              </a>
+              </Link>
               <Link
                 to="/quiz"
                 className="ed-body-sm text-ed-primary-fixed-dim no-underline transition-colors hover:text-ed-on-primary"
@@ -141,23 +151,25 @@ export function Footer() {
             mỹ.
           </p>
           <div className="flex flex-wrap items-center gap-space-lg">
-            <a
-              href="#chapter-01"
+            <Link
+              to="/"
+              hash="chapter-01"
               className="text-ed-primary-fixed-dim no-underline transition-colors hover:text-ed-on-primary"
             >
               Chính sách bảo mật
-            </a>
-            <a
-              href="#chapter-04"
+            </Link>
+            <Link
+              to="/"
+              hash="chapter-04"
               className="text-ed-primary-fixed-dim no-underline transition-colors hover:text-ed-on-primary"
             >
               Điều khoản sử dụng
-            </a>
+            </Link>
             <Link
-              to="/vocabulary"
-              className="text-ed-primary-fixed-dim no-underline transition-colors hover:text-ed-on-primary"
+              to="/donate"
+              className="text-ed-secondary-fixed no-underline transition-colors hover:text-ed-on-primary"
             >
-              Liên hệ học thuật
+              Ủng hộ dự án
             </Link>
           </div>
         </div>

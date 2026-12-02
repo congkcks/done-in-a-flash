@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   Cloud,
   CloudUpload,
+  Coffee,
   Home,
   Layers,
   LibraryBig,
@@ -229,6 +230,14 @@ function AppShellInner({ children, notice }: { children: ReactNode; notice?: str
             </Link>
           )}
         </div>
+
+        <Link
+          to="/donate"
+          className="mt-3 flex items-center gap-2 rounded-md px-3 py-1.5 text-xs text-sidebar-foreground/70 no-underline transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
+        >
+          <Coffee className="size-3.5 text-sidebar-primary" aria-hidden="true" />
+          <span>Ủng hộ dự án VocabUp</span>
+        </Link>
       </aside>
 
       <header className="mobile-dashboard-header">
@@ -378,6 +387,14 @@ function AppShellInner({ children, notice }: { children: ReactNode; notice?: str
                 );
               })}
             </div>
+            <Link
+              to="/donate"
+              onClick={() => setMobileMenuOpen(false)}
+              className="mt-3 flex items-center justify-center gap-2 rounded-lg border border-border bg-gold-soft/50 px-3 py-2.5 text-xs font-medium text-primary no-underline transition-colors hover:bg-gold-soft"
+            >
+              <Coffee className="size-3.5" aria-hidden="true" />
+              <span>Ủng hộ VocabUp · Một ly cà phê nhỏ</span>
+            </Link>
           </SheetContent>
         </Sheet>
       </nav>

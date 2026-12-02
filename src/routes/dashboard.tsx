@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   Clock,
+  Coffee,
   Flame,
   Headphones,
   Layers,
@@ -692,9 +693,17 @@ function DashboardPage() {
         )}
       </section>
 
-      <p className="mt-8 text-center text-xs text-muted-foreground">
-        Dữ liệu VocabUp chính thức · Tiến độ cá nhân được lưu trên trình duyệt này
-      </p>
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs text-muted-foreground">
+        <span>Dữ liệu VocabUp chính thức · Tiến độ cá nhân được lưu trên trình duyệt này</span>
+        <span aria-hidden="true">·</span>
+        <Link
+          to="/donate"
+          className="inline-flex items-center gap-1 font-medium text-primary/80 no-underline transition-colors hover:text-primary hover:underline"
+        >
+          <Coffee className="size-3.5" aria-hidden="true" />
+          <span>Ủng hộ dự án VocabUp</span>
+        </Link>
+      </div>
 
       <Dialog open={sessionOpen} onOpenChange={setSessionOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[540px]">
