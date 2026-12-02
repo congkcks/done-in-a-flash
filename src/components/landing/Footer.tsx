@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { Coffee, Leaf } from "lucide-react";
+import { Leaf } from "lucide-react";
 
 import { VocabUpLogo } from "@/components/brand/VocabUpBrand";
 
@@ -64,13 +64,6 @@ export function Footer() {
                 className="ed-body-sm text-ed-primary-fixed-dim no-underline transition-colors hover:text-ed-on-primary"
               >
                 Thẻ từ vựng Studio
-              </Link>
-              <Link
-                to="/donate"
-                className="inline-flex w-fit items-center gap-1.5 ed-body-sm text-ed-secondary-fixed no-underline transition-colors hover:text-ed-on-primary"
-              >
-                <Coffee className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Ủng hộ VocabUp</span>
               </Link>
             </div>
           </div>
@@ -166,10 +159,10 @@ export function Footer() {
               Điều khoản sử dụng
             </Link>
             <Link
-              to="/donate"
-              className="text-ed-secondary-fixed no-underline transition-colors hover:text-ed-on-primary"
+              to="/vocabulary"
+              className="text-ed-primary-fixed-dim no-underline transition-colors hover:text-ed-on-primary"
             >
-              Ủng hộ dự án
+              Liên hệ học thuật
             </Link>
           </div>
         </div>

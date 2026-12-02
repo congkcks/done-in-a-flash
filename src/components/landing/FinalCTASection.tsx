@@ -60,6 +60,22 @@ export function FinalCTASection() {
           </Link>
         </div>
 
+        <div>
+          <Link
+            to="/donate"
+            className="group inline-flex items-center justify-center gap-2.5 rounded-xl border border-[#D6AD72] bg-[#F5F1E8] px-5 py-2.5 text-sm font-semibold text-[#244B3B] no-underline shadow-lg transition-all duration-200 hover:bg-[#ffddb2]"
+          >
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#D6AD72]/40 text-[#244B3B]">
+              <Coffee className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+            <span>Ủng hộ VocabUp – Tiếp thêm động lực phát triển</span>
+            <ArrowRight
+              className="h-3.5 w-3.5 shrink-0 text-[#244B3B]/80 transition-transform group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
+          </Link>
+        </div>
+
         {/* Assurance Checkmarks */}
         <div className="flex flex-wrap items-center justify-center gap-space-xl pt-space-md ed-label-sm text-ed-primary-fixed-dim">
           <div className="flex items-center gap-1.5">
@@ -75,17 +91,6 @@ export function FinalCTASection() {
             <span>Chuẩn học thuật Oxford &amp; Cambridge</span>
           </div>
         </div>
-
-        <p className="ed-body-sm text-ed-primary-fixed-dim">
-          VocabUp được xây dựng miễn phí cho cộng đồng.{" "}
-          <Link
-            to="/donate"
-            className="inline-flex items-center gap-1.5 font-semibold text-ed-secondary-fixed underline-offset-4 hover:underline"
-          >
-            <Coffee className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Mời tác giả một ly cà phê nhỏ</span>
-          </Link>
-        </p>
       </div>
     </section>
   );

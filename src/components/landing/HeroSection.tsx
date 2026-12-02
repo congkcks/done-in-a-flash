@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import {
   ArrowDown,
   ArrowRight,
   AudioLines,
   BadgeCheck,
   Bookmark,
+  Coffee,
   Flame,
   Sparkles,
   Star,
@@ -74,6 +76,24 @@ export function HeroSection() {
                 <span>Khám phá phương pháp</span>
                 <ArrowDown className="h-4 w-4" aria-hidden="true" />
               </a>
+            </div>
+
+            <div className="pt-1">
+              <Link
+                to="/donate"
+                className="group inline-flex max-w-full items-center gap-2.5 rounded-xl border border-[#D6AD72]/70 bg-[#F5F1E8] px-4 py-2.5 text-sm font-semibold text-[#244B3B] no-underline shadow-[0_4px_16px_-6px_rgba(36,75,59,0.16)] transition-all duration-200 hover:border-[#D6AD72] hover:bg-[#ffddb2]/55"
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#D6AD72]/35 text-[#244B3B]">
+                  <Coffee className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <span className="leading-snug">
+                  Ủng hộ VocabUp – Tiếp thêm động lực phát triển
+                </span>
+                <ArrowRight
+                  className="h-3.5 w-3.5 shrink-0 text-[#244B3B]/75 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </Link>
             </div>
 
             {/* Micro Proof Bar */}

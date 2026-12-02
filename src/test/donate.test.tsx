@@ -167,4 +167,42 @@ describe("Donate page (/donate)", () => {
       expect(screen.getByText(/Đã tải mã QR BIDV về thiết bị\./i)).toBeInTheDocument();
     });
   });
+
+  it("displays visible Donate CTA links on the Landing Page near Hero and Final CTA", async () => {
+    const rootRoute = createRootRoute({
+      component: () => <Outlet />,
+    });
+    const indexRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/",
+      component: IndexRoute.options.component!,
+    });
+    const donateRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/donate",
+      component: DonateRoute.options.component!,
+    });
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([indexRoute, donateRoute]),
+      history: createMemoryHistory({ initialEntries: ["/"] }),
+    });
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthProvider>
+          <RepositoryProvider>
+            <RouterProvider router={router} />
+          </RepositoryProvider>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    const donateCtas = await screen.findAllByRole("link", {
+      name: /Ủng hộ VocabUp – Tiếp thêm động lực phát triển/i,
+    });
+    expect(donateCtas.length).toBe(2);
+    for (const cta of donateCtas) {
+      expect(cta).toHaveAttribute("href", "/donate");
+    }
+  });
 });
