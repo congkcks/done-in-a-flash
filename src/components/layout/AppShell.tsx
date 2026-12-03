@@ -14,13 +14,11 @@ import {
   Menu,
   RefreshCw,
   RotateCcw,
-  Target,
   UserCog,
 } from "lucide-react";
 
 import { VocabUpLogo } from "@/components/brand/VocabUpBrand";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import {
   Sheet,
   SheetContent,
@@ -176,68 +174,50 @@ function AppShellInner({ children, notice }: { children: ReactNode; notice?: str
           })}
         </nav>
 
-        <div className="mt-auto rounded-lg border border-sidebar-border bg-sidebar-accent p-4">
-          <div className="mb-3 flex items-center justify-between text-sm font-semibold">
-            <span className="flex items-center gap-2">
-              <Target className="size-4 text-sidebar-primary" aria-hidden="true" />
-              Mục tiêu hôm nay
-            </span>
-            <span>
-              {Math.min(overview.dailyGoal.completedWords, overview.dailyGoal.targetWords)}/
-              {overview.dailyGoal.targetWords}
-            </span>
-          </div>
-          <Progress
-            value={overview.dailyGoal.percent}
-            className="h-2 bg-sidebar-foreground/15 [&>div]:bg-sidebar-primary"
-          />
-          <p className="mt-3 text-xs leading-5 text-sidebar-foreground/65">
-            {mode === "api" ? "Đồng bộ Cloud (NestJS + PostgreSQL)" : "Chế độ cục bộ (Mock Mode)"}
-          </p>
-        </div>
-
-        <div className="mt-5 flex items-center justify-between gap-2 border-t border-sidebar-border px-2 pt-5">
-          <Link to="/profile" className="flex min-w-0 items-center gap-3 text-sidebar-foreground no-underline">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sidebar-primary font-semibold text-sidebar-primary-foreground">
-              {overview.learnerInitials}
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">{overview.learnerName}</p>
-              <p className="text-xs text-sidebar-foreground/60">
-                Cấp {overview.levelInfo.level} ·{" "}
-                {mode === "api" ? "Cloud" : overview.signedIn ? "Đã đăng nhập" : "Khách"}
-              </p>
-            </div>
-          </Link>
-          {overview.signedIn ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              title="Đăng xuất"
-              aria-label="Đăng xuất"
-              className="text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground"
-              onClick={() => void signOut()}
-            >
-              <LogOut className="size-4" aria-hidden="true" />
-            </Button>
-          ) : (
-            <Link
-              to="/login"
-              className="shrink-0 text-xs font-medium text-sidebar-primary no-underline hover:underline"
-            >
-              Đăng nhập
+        <div className="mt-auto pt-4">
+          <div className="flex items-center justify-between gap-2 border-t border-sidebar-border px-2 pt-5">
+            <Link to="/profile" className="flex min-w-0 items-center gap-3 text-sidebar-foreground no-underline">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sidebar-primary font-semibold text-sidebar-primary-foreground">
+                {overview.learnerInitials}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">{overview.learnerName}</p>
+                <p className="text-xs text-sidebar-foreground/60">
+                  Cấp {overview.levelInfo.level} ·{" "}
+                  {mode === "api" ? "Cloud" : overview.signedIn ? "Đã đăng nhập" : "Khách"}
+                </p>
+              </div>
             </Link>
-          )}
-        </div>
+            {overview.signedIn ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                title="Đăng xuất"
+                aria-label="Đăng xuất"
+                className="text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                onClick={() => void signOut()}
+              >
+                <LogOut className="size-4" aria-hidden="true" />
+              </Button>
+            ) : (
+              <Link
+                to="/login"
+                className="shrink-0 text-xs font-medium text-sidebar-primary no-underline hover:underline"
+              >
+                Đăng nhập
+              </Link>
+            )}
+          </div>
 
-        <Link
-          to="/donate"
-          className="mt-3 flex items-center gap-2 rounded-md px-3 py-1.5 text-xs text-sidebar-foreground/70 no-underline transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
-        >
-          <Coffee className="size-3.5 text-sidebar-primary" aria-hidden="true" />
-          <span>Ủng hộ dự án VocabUp</span>
-        </Link>
+          <Link
+            to="/donate"
+            className="mt-3 flex items-center gap-2 rounded-md px-3 py-1.5 text-xs text-sidebar-foreground/70 no-underline transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
+          >
+            <Coffee className="size-3.5 text-sidebar-primary" aria-hidden="true" />
+            <span>Ủng hộ dự án VocabUp</span>
+          </Link>
+        </div>
       </aside>
 
       <header className="mobile-dashboard-header">
