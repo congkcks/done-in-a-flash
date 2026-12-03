@@ -17,6 +17,10 @@ import type {
   LearningPurpose,
   TargetExam,
 } from "@/features/personalization/personalization.types";
+import {
+  compareLearningLevels,
+  suggestTargetLevel,
+} from "@/features/personalization/placement-test.engine";
 import { useProgressOverview, useRepositories } from "@/features/repositories";
 import type { LearningLevel, PronunciationAccent } from "@/features/shared/types";
 
@@ -141,7 +145,15 @@ function OnboardingPage() {
               <label className="mb-1.5 block text-sm font-medium">Trình độ hiện tại (hoặc bỏ qua test)</label>
               <Select
                 value={englishLevel}
-                onValueChange={(v) => setEnglishLevel(v as LearningLevel)}
+                onValueChange={(v) => {
+                  const next = v as LearningLevel;
+                  setEnglishLevel(next);
+                  if (compareLearningLevels(targetLevel, next) <= 0 && next !== "TOEIC") {
+                    setTargetLevel(
+                      suggestTargetLevel(next, { learningPurpose: purpose, targetExam }),
+                    );
+                  }
+                }}
               >
                 <SelectTrigger aria-label="Trình độ hiện tại">
                   <SelectValue />
@@ -171,6 +183,12 @@ function OnboardingPage() {
                   <SelectItem value="TOEIC">TOEIC · Công sở</SelectItem>
                 </SelectContent>
               </Select>
+              {targetLevel === englishLevel && englishLevel !== "TOEIC" ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Gợi ý: bạn nên chọn mục tiêu cao hơn trình độ hiện tại (ví dụ{" "}
+                  {suggestTargetLevel(englishLevel, { learningPurpose: purpose, targetExam })}).
+                </p>
+              ) : null}
             </div>
           </div>
         </section>
@@ -210,7 +228,7 @@ function OnboardingPage() {
                 <SelectContent>
                   <SelectItem value="none">Không thi chứng chỉ</SelectItem>
                   <SelectItem value="toeic">TOEIC</SelectItem>
-                  <SelectItem value="ielts">IELTS (nền tảng từ vựng)</SelectItem>
+                  <SelectItem value="ielts">Chứng chỉ tiếng Anh (nền tảng A1–B1)</SelectItem>
                   <SelectItem value="communication">Giao tiếp thực tế</SelectItem>
                 </SelectContent>
               </Select>

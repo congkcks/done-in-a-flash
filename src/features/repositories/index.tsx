@@ -109,6 +109,9 @@ export function RepositoryProvider({
 
   useEffect(() => {
     if (mode !== "api") return;
+    if (getVocabularyStoreSnapshot().status === "idle") {
+      void loadVocabularyDataset();
+    }
     if (status === "authenticated" && user) {
       void hydrateCloudUser(user.id, user.email);
     } else if (status === "unauthenticated") {

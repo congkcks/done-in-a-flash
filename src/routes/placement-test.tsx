@@ -6,6 +6,13 @@ import { AppShell } from "@/components/layout/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { DatasetStatusState, PageHeader } from "@/components/vocabulary/WordShared";
 import type {
   PlacementAnswerEntry,
@@ -17,9 +24,11 @@ import {
   generatePlacementQuestionBank,
   PLACEMENT_DISCLAIMER,
   selectNextPlacementQuestion,
+  suggestTargetLevel,
 } from "@/features/personalization/placement-test.engine";
 import { useProgressOverview, useRepositories } from "@/features/repositories";
 import { formatShortDateVi } from "@/features/shared/date";
+import type { LearningLevel } from "@/features/shared/types";
 
 const TOTAL_PLACEMENT_QUESTIONS = 9;
 
@@ -43,6 +52,7 @@ function PlacementTestPage() {
   const [answered, setAnswered] = useState<PlacementAnswerEntry[]>([]);
   const [selectedOption, setSelectedOption] = useState("");
   const [result, setResult] = useState<PlacementTestResult | null>(null);
+  const [chosenTargetLevel, setChosenTargetLevel] = useState<LearningLevel>("B1");
 
   const history = personalization.getPlacementHistory();
 
@@ -86,8 +96,17 @@ function PlacementTestPage() {
     const hasNext = selectNextPlacementQuestion(bank, nextAnswered, TOTAL_PLACEMENT_QUESTIONS);
     if (!hasNext || nextAnswered.length >= TOTAL_PLACEMENT_QUESTIONS) {
       const evaluated = evaluatePlacementTest(nextAnswered);
-      await personalization.savePlacementResult(evaluated);
-      setResult(evaluated);
+      const saved = await personalization.savePlacementResult(evaluated);
+      const currentProfile = personalization.getProfile();
+      const prefs = personalization.getPreferences();
+      setChosenTargetLevel(
+        saved.recommendedTargetLevel ??
+          suggestTargetLevel(saved.estimatedLevel, {
+            learningPurpose: currentProfile.learningPurpose,
+            targetExam: prefs.targetExam,
+          }),
+      );
+      setResult(saved);
       setStarted(false);
     }
   }
@@ -133,15 +152,56 @@ function PlacementTestPage() {
               })}
             </div>
 
+            <div className="mt-5 rounded-lg border border-border bg-muted/30 p-4 text-left">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Mục tiêu tiếp theo đề xuất
+                  </p>
+                  <p className="mt-0.5 text-sm font-medium">
+                    Lộ trình {result.estimatedLevel} → {chosenTargetLevel} (bạn có thể tùy chỉnh)
+                  </p>
+                </div>
+                <Select
+                  value={chosenTargetLevel}
+                  onValueChange={(v) => setChosenTargetLevel(v as LearningLevel)}
+                >
+                  <SelectTrigger className="w-full sm:w-[190px]" aria-label="Chọn trình độ mục tiêu">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="A1">A1 · Cơ bản</SelectItem>
+                    <SelectItem value="A2">A2 · Sơ cấp</SelectItem>
+                    <SelectItem value="B1">B1 · Trung cấp</SelectItem>
+                    <SelectItem value="TOEIC">TOEIC · Công sở</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {chosenTargetLevel === result.estimatedLevel ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Trình độ mục tiêu đang trùng với trình độ hiện tại ({result.estimatedLevel}). Bạn có thể chọn cấp cao hơn để mở rộng vốn từ.
+                </p>
+              ) : null}
+            </div>
+
             <div
               role="note"
-              className="mt-5 rounded-lg border border-border bg-gold-soft/50 p-3 text-left text-xs text-foreground"
+              className="mt-4 rounded-lg border border-border bg-gold-soft/50 p-3 text-left text-xs text-foreground"
             >
               {result.disclaimer}
             </div>
 
             <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Button type="button" onClick={() => void navigate({ to: "/dashboard" })}>
+              <Button
+                type="button"
+                onClick={async () => {
+                  await personalization.updateProfile({
+                    englishLevel: result.estimatedLevel,
+                    targetLevel: chosenTargetLevel,
+                  });
+                  void navigate({ to: "/dashboard" });
+                }}
+              >
                 <CheckCircle2 className="size-4" aria-hidden="true" /> Áp dụng & Về Dashboard
               </Button>
               <Button type="button" variant="outline" onClick={() => startTest(seed + 11)}>
@@ -174,9 +234,6 @@ function PlacementTestPage() {
             {currentItem.question.kind === "context-choice" ? (
               <div className="mt-4 rounded-lg border border-border bg-muted/40 p-4">
                 <p className="text-base font-medium">“{currentItem.question.sentenceWithBlank}”</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {currentItem.question.translation}
-                </p>
               </div>
             ) : null}
 

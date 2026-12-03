@@ -72,10 +72,17 @@ export interface StudyRepository {
     now?: Date,
   ): ReviewSubmissionResult | null;
   getRecentReviewEvents(limit?: number): ReviewEvent[];
+  recordLessonWordRating(
+    wordId: string,
+    outcome: "remembered" | "again",
+    lessonId?: string,
+    now?: Date,
+  ): Promise<{ ok: boolean; result: ReviewSubmissionResult | null; error?: string }>;
   completeQuickDashboardLesson(
     lessonId: string,
     wordIds: string[],
     xpReward: number,
+    options?: { skipWordScheduling?: boolean },
   ): { xpAwarded: number; alreadyCompleted: boolean };
   isSessionCompleted(sessionId: string): boolean;
 }

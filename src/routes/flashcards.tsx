@@ -91,7 +91,7 @@ function FlashcardsPage() {
   }
 
   function handleRateCard(rating: ReviewRating) {
-    if (!activeSession) return;
+    if (!flipped || !activeSession) return;
     const currentId = activeSession.itemIds[activeSession.currentIndex];
     if (!currentId) return;
 
@@ -416,21 +416,30 @@ function FlashcardsPage() {
               </Button>
             </div>
 
-            <div className="grid flex-1 grid-cols-2 gap-2 sm:flex sm:flex-none">
-              {RATINGS.map((rating) => {
-                const meta = getReviewRatingMeta(rating);
-                return (
-                  <Button
-                    key={rating}
-                    type="button"
-                    size="sm"
-                    variant={rating === "good" || rating === "easy" ? "default" : "outline"}
-                    onClick={() => handleRateCard(rating)}
-                  >
-                    {meta.label}
-                  </Button>
-                );
-              })}
+            <div className="flex flex-col items-end gap-1.5 flex-1 sm:flex-none">
+              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+                {RATINGS.map((rating) => {
+                  const meta = getReviewRatingMeta(rating);
+                  return (
+                    <Button
+                      key={rating}
+                      type="button"
+                      size="sm"
+                      disabled={!flipped}
+                      title={!flipped ? "Lật thẻ để xem đáp án trước khi đánh giá" : undefined}
+                      variant={rating === "good" || rating === "easy" ? "default" : "outline"}
+                      onClick={() => handleRateCard(rating)}
+                    >
+                      {meta.label}
+                    </Button>
+                  );
+                })}
+              </div>
+              {!flipped ? (
+                <span className="text-[11px] text-muted-foreground">
+                  Lật thẻ để mở khóa đánh giá Again / Hard / Good / Easy
+                </span>
+              ) : null}
             </div>
           </div>
         </section>

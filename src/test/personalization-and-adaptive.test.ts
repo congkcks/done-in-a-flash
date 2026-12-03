@@ -7,10 +7,12 @@ import { buildAdaptiveQuizPlan } from "@/features/personalization/adaptive-quiz.
 import { generateDailyLearningPlan } from "@/features/personalization/daily-plan.engine";
 import { mockPersonalizationRepository } from "@/features/personalization/personalization.service";
 import {
+  collectPlacementKnownWordIds,
   evaluatePlacementTest,
   generatePlacementQuestionBank,
   PLACEMENT_DISCLAIMER,
   selectNextPlacementQuestion,
+  suggestTargetLevel,
 } from "@/features/personalization/placement-test.engine";
 import { rankVocabularyRecommendations } from "@/features/personalization/recommendation.engine";
 import { resetDemoAuthForTests } from "@/features/shared/demo-auth";
@@ -214,5 +216,66 @@ describe("Personalization, Placement Test, Recommendations, Daily Plan & Adaptiv
     const exported = await mockPersonalizationRepository.exportUserData();
     const parsed = JSON.parse(exported) as { profile: { displayName: string } };
     expect(parsed.profile.displayName).toBe("Lan Anh");
+  });
+
+  it("uses placement test answers to exclude known words from new words and avoids B1 -> B1 target default", async () => {
+    const store = getVocabularyStoreSnapshot();
+    const b1Words = store.entries.filter((e) => e.level === "B1");
+    const knownWord = b1Words[0]!;
+    const knownWord2 = b1Words[1]!;
+    const weakWord = b1Words[2]!;
+
+    const result = evaluatePlacementTest([
+      {
+        questionId: "pq-1",
+        vocabularyId: knownWord.id,
+        targetLevel: "B1",
+        kind: "multiple-choice",
+        isCorrect: true,
+      },
+      {
+        questionId: "pq-2",
+        vocabularyId: knownWord2.id,
+        targetLevel: "B1",
+        kind: "en-definition",
+        isCorrect: true,
+      },
+      {
+        questionId: "pq-3",
+        vocabularyId: weakWord.id,
+        targetLevel: "B1",
+        kind: "vi-to-en",
+        isCorrect: false,
+      },
+      {
+        questionId: "pq-4",
+        vocabularyId: "word_000001",
+        targetLevel: "A2",
+        kind: "multiple-choice",
+        isCorrect: true,
+      },
+    ]);
+
+    expect(result.estimatedLevel).toBe("B1");
+    expect(result.recommendedTargetLevel).toBe("TOEIC");
+    expect(suggestTargetLevel("A1")).toBe("A2");
+    expect(suggestTargetLevel("A2")).toBe("B1");
+    expect(suggestTargetLevel("B1")).toBe("TOEIC");
+
+    await mockPersonalizationRepository.savePlacementResult(result);
+
+    const updatedProfile = mockPersonalizationRepository.getProfile();
+    expect(updatedProfile.englishLevel).toBe("B1");
+    expect(updatedProfile.targetLevel).toBe("TOEIC");
+
+    // Correctly answered word must not be marked mastered from a single answer, and must not appear as "new"
+    const knownVocab = mockVocabularyRepository.getById(knownWord.id);
+    expect(knownVocab?.progress.masteryStatus).toBe("learning");
+    expect(knownVocab?.progress.masteryStatus).not.toBe("mastered");
+
+    const plan = mockPersonalizationRepository.getDailyPlan();
+    expect(plan.newWordIds).not.toContain(knownWord.id);
+    expect(plan.newWordIds).not.toContain(weakWord.id);
+    expect(collectPlacementKnownWordIds([result]).has(knownWord.id)).toBe(true);
   });
 });

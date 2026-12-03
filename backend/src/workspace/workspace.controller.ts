@@ -139,9 +139,11 @@ export class WorkspaceController {
     @Body()
     body: {
       estimatedLevel: string;
+      targetLevel?: string;
       score: number;
       totalQuestions: number;
       assessmentDetails: Record<string, unknown>;
+      recordUpdates?: QuizAttemptPayload["recordUpdates"];
       completedAt?: string;
     },
   ) {

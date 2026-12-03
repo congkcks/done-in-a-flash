@@ -84,11 +84,11 @@ export function FinalCTASection() {
           </div>
           <div className="flex items-center gap-1.5">
             <Check className="h-4.5 w-4.5 text-ed-secondary-fixed" aria-hidden="true" />
-            <span>Đồng bộ Web, iOS và Android</span>
+            <span>Đồng bộ tiến độ trên trình duyệt &amp; đám mây</span>
           </div>
           <div className="flex items-center gap-1.5">
             <Check className="h-4.5 w-4.5 text-ed-secondary-fixed" aria-hidden="true" />
-            <span>Chuẩn học thuật Oxford &amp; Cambridge</span>
+            <span>Lộ trình CEFR A1–B1 &amp; định hướng TOEIC</span>
           </div>
         </div>
       </div>

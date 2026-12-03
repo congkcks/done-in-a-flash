@@ -23,6 +23,8 @@ describe("App routing", () => {
     "/quiz",
     "/notebook",
     "/statistics",
+    "/privacy",
+    "/terms",
   ];
 
   it.each(routesToVerify)("matches a dedicated route for %s", (path) => {

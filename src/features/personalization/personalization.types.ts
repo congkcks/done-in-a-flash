@@ -110,6 +110,7 @@ export interface PlacementAnswerEntry {
 export interface PlacementTestResult {
   id: string;
   estimatedLevel: "A1" | "A2" | "B1";
+  recommendedTargetLevel?: LearningLevel;
   score: number;
   totalQuestions: number;
   accuracyPercent: number;
@@ -117,6 +118,11 @@ export interface PlacementTestResult {
     "A1" | "A2" | "B1",
     { correct: number; total: number; accuracyPercent: number }
   >;
+  answeredItems?: Array<{
+    vocabularyId: string;
+    targetLevel: "A1" | "A2" | "B1";
+    isCorrect: boolean;
+  }>;
   disclaimer: string;
   completedAt: string;
 }

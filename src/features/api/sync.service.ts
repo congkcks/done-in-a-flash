@@ -126,6 +126,7 @@ function createEmptySnapshot(userId = "", email = ""): CloudUserSnapshot {
 let snapshot: CloudUserSnapshot = createEmptySnapshot();
 const pendingQueue: PendingSyncOperation[] = [];
 const cloudListeners = new Set<() => void>();
+let hydrateInFlight: { userId: string; promise: Promise<CloudUserSnapshot> } | null = null;
 
 export function subscribeCloudSnapshot(listener: () => void): () => void {
   cloudListeners.add(listener);
@@ -154,6 +155,7 @@ export function updateCloudSnapshot(
 
 export function resetCloudSnapshot(): void {
   pendingQueue.length = 0;
+  hydrateInFlight = null;
   snapshot = createEmptySnapshot();
   notifyCloudListeners();
 }
@@ -371,7 +373,21 @@ interface HydrateApiResponse {
 export async function hydrateCloudUser(
   userId: string,
   email: string,
+  options: { force?: boolean } = {},
 ): Promise<CloudUserSnapshot> {
+  if (
+    !options.force &&
+    snapshot.userId === userId &&
+    snapshot.hydrated &&
+    snapshot.syncStatus === "synced"
+  ) {
+    return snapshot;
+  }
+
+  if (hydrateInFlight && hydrateInFlight.userId === userId) {
+    return hydrateInFlight.promise;
+  }
+
   updateCloudSnapshot((prev) => ({
     ...prev,
     userId,
@@ -380,8 +396,9 @@ export async function hydrateCloudUser(
     lastError: null,
   }));
 
-  try {
-    const res = await apiRequest<HydrateApiResponse>("/api/workspace/hydrate");
+  const promise = (async () => {
+    try {
+      const res = await apiRequest<HydrateApiResponse>("/api/workspace/hydrate");
 
     const profileRow = res.profile;
     const profile: UserProfile = profileRow
@@ -580,12 +597,21 @@ export async function hydrateCloudUser(
 
     const placementHistory: PlacementTestResult[] = (res.placementAttempts ?? []).map((row) => {
       const details = (row.assessmentDetails ?? {}) as Record<string, unknown>;
+      const estimatedLevel = (row.estimatedLevel === "TOEIC" ? "B1" : row.estimatedLevel) as
+        | "A1"
+        | "A2"
+        | "B1";
+      const rawItems = details["answeredItems"];
+      const answeredItems = Array.isArray(rawItems)
+        ? (rawItems as PlacementTestResult["answeredItems"])
+        : undefined;
+      const recTarget = details["recommendedTargetLevel"];
       return {
         id: row.id,
-        estimatedLevel: (row.estimatedLevel === "TOEIC" ? "B1" : row.estimatedLevel) as
-          | "A1"
-          | "A2"
-          | "B1",
+        estimatedLevel,
+        ...(typeof recTarget === "string"
+          ? { recommendedTargetLevel: recTarget as UserProfile["targetLevel"] }
+          : {}),
         score: row.score,
         totalQuestions: row.totalQuestions,
         accuracyPercent:
@@ -595,6 +621,7 @@ export async function hydrateCloudUser(
           A2: { correct: 0, total: 0, accuracyPercent: 0 },
           B1: { correct: 0, total: 0, accuracyPercent: 0 },
         },
+        ...(answeredItems ? { answeredItems } : {}),
         disclaimer:
           typeof details["disclaimer"] === "string"
             ? details["disclaimer"]
@@ -638,7 +665,15 @@ export async function hydrateCloudUser(
       lastError: msg,
     }));
     return snapshot;
+  } finally {
+    if (hydrateInFlight?.userId === userId) {
+      hydrateInFlight = null;
+    }
   }
+  })();
+
+  hydrateInFlight = { userId, promise };
+  return promise;
 }
 
 export function detectLocalMigrationCandidate(

@@ -29,6 +29,10 @@ import { deleteAccountApi } from "@/features/api/auth.api";
 import { uploadAvatarViaApi } from "@/features/api/profile.api";
 import { useAuth } from "@/features/auth/auth-context";
 import type { LearningPurpose } from "@/features/personalization/personalization.types";
+import {
+  compareLearningLevels,
+  suggestTargetLevel,
+} from "@/features/personalization/placement-test.engine";
 import { useProgressOverview, useRepositories } from "@/features/repositories";
 import type { LearningLevel, PronunciationAccent } from "@/features/shared/types";
 
@@ -229,7 +233,13 @@ function ProfilePage() {
               <label className="mb-1.5 block text-sm font-medium">Trình độ hiện tại</label>
               <Select
                 value={englishLevel}
-                onValueChange={(v) => setEnglishLevel(v as LearningLevel)}
+                onValueChange={(v) => {
+                  const next = v as LearningLevel;
+                  setEnglishLevel(next);
+                  if (compareLearningLevels(targetLevel, next) <= 0 && next !== "TOEIC") {
+                    setTargetLevel(suggestTargetLevel(next, { learningPurpose }));
+                  }
+                }}
               >
                 <SelectTrigger aria-label="Trình độ hiện tại">
                   <SelectValue />
@@ -256,6 +266,11 @@ function ProfilePage() {
                   <SelectItem value="TOEIC">TOEIC</SelectItem>
                 </SelectContent>
               </Select>
+              {targetLevel === englishLevel && englishLevel !== "TOEIC" ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Gợi ý mục tiêu cao hơn: {suggestTargetLevel(englishLevel, { learningPurpose })}.
+                </p>
+              ) : null}
             </div>
 
             <div>

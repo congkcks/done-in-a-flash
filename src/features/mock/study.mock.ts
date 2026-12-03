@@ -653,10 +653,74 @@ export const mockStudyRepository: StudyRepository = {
     return getPersistedState().reviewEvents.slice(0, limit);
   },
 
+  async recordLessonWordRating(
+    wordId: string,
+    outcome: "remembered" | "again",
+    _lessonId?: string,
+    now: Date = new Date(),
+  ): Promise<{ ok: boolean; result: ReviewSubmissionResult | null; error?: string }> {
+    const found = mockVocabularyRepository.getById(wordId);
+    if (!found) {
+      return { ok: false, result: null, error: "Không tìm thấy từ vựng." };
+    }
+
+    const resolvedId = found.entry.id;
+    const rating: ReviewRating = outcome === "remembered" ? "good" : "again";
+    const nowIso = now.toISOString();
+    let submissionResult: ReviewSubmissionResult | null = null;
+
+    updatePersistedState((prev) => {
+      const existingRecord =
+        prev.learningRecords[resolvedId] ?? createEmptyLearningRecord(resolvedId, prev.userId);
+      const scheduled = scheduleLearningReview(existingRecord, rating, now);
+      // When learner marks "Ôn lại" in daily lesson, make it immediately due in /review
+      const nextRecord: LearningRecord =
+        outcome === "again"
+          ? {
+              ...scheduled.record,
+              nextReviewAt: nowIso,
+            }
+          : scheduled.record;
+
+      const event: ReviewEvent = {
+        id: createSessionId("rev-lesson"),
+        wordId: resolvedId,
+        rating,
+        previousStatus: existingRecord.status,
+        nextStatus: nextRecord.status,
+        reviewedAt: nowIso,
+        nextReviewAt: nextRecord.nextReviewAt ?? nowIso,
+        intervalDays: nextRecord.intervalDays,
+      };
+
+      const isSaved = Boolean(prev.notebookRecords[resolvedId]);
+      const progress = toWordProgress(nextRecord, isSaved, now);
+
+      submissionResult = {
+        event,
+        progress,
+        xpEarned: 0,
+        intervalLabel: outcome === "again" ? "Cần ôn ngay" : scheduled.intervalLabel,
+      };
+
+      return {
+        ...prev,
+        learningRecords: {
+          ...prev.learningRecords,
+          [resolvedId]: nextRecord,
+        },
+        reviewEvents: [event, ...prev.reviewEvents].slice(0, 200),
+      };
+    });
+
+    return { ok: true, result: submissionResult };
+  },
+
   completeQuickDashboardLesson(
     lessonId: string,
     wordIds: string[],
     xpReward: number,
+    options: { skipWordScheduling?: boolean } = {},
   ): { xpAwarded: number; alreadyCompleted: boolean } {
     const store = getVocabularyStoreSnapshot();
     const todayKey = getLocalDateKey();
@@ -677,12 +741,13 @@ export const mockStudyRepository: StudyRepository = {
       for (const rawId of wordIds) {
         const resolvedId = store.indexes.byId.has(rawId) ? rawId : mapLegacyWordId(rawId);
         if (store.status === "ready" && !store.indexes.byId.has(resolvedId)) continue;
+        studiedCount += 1;
+        if (options.skipWordScheduling) continue;
 
         const existing =
           nextRecords[resolvedId] ?? createEmptyLearningRecord(resolvedId, prev.userId);
         const scheduled = scheduleLearningReview(existing, "good", now);
         nextRecords[resolvedId] = scheduled.record;
-        studiedCount += 1;
       }
 
       outcome = { xpAwarded: xpReward, alreadyCompleted: false };

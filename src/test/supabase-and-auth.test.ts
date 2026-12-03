@@ -1,15 +1,21 @@
 import fs from "node:fs";
 import path from "node:path";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resolveApiConfig } from "@/features/api/config";
 import {
   detectLocalMigrationCandidate,
+  hydrateCloudUser,
+  resetCloudSnapshot,
   resolveLearningRecordConflict,
 } from "@/features/api/sync.service";
-import { ProtectedRoute } from "@/features/auth/auth-context";
+import {
+  AuthProvider,
+  getLastSessionRestoreMetrics,
+  ProtectedRoute,
+} from "@/features/auth/auth-context";
 import { resetDemoAuthForTests } from "@/features/shared/demo-auth";
 import { createEmptyLearningRecord } from "@/features/shared/learning-rules";
 import {
@@ -134,9 +140,91 @@ describe("REST API config, NestJS PostgreSQL schema, security, and sync", () => 
     expect(setupSql).toContain("DROP FUNCTION IF EXISTS public.handle_new_user()");
   });
 
+  afterEach(() => {
+    cleanup();
+    resetCloudSnapshot();
+    vi.restoreAllMocks();
+  });
+
   it("renders ProtectedRoute children in default Mock Mode without blocking guest learning", () => {
     render(createElement(ProtectedRoute, null, createElement("div", null, "Protected Workspace")));
     expect(screen.getByText("Protected Workspace")).toBeInTheDocument();
     vi.restoreAllMocks();
+  });
+
+  it("restores API session without sequential /api/health call, deduplicates hydrate, and blocks private UI while loading", async () => {
+    const calledUrls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      calledUrls.push(url);
+      if (url.endsWith("/api/auth/refresh")) {
+        return new Response(
+          JSON.stringify({
+            accessToken: "jwt-token-1",
+            user: {
+              id: "user-fast-1",
+              email: "fast@vocabup.test",
+              displayName: "Fast Learner",
+              emailVerified: true,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/api/workspace/hydrate")) {
+        return new Response(
+          JSON.stringify({
+            userId: "user-fast-1",
+            email: "fast@vocabup.test",
+            profile: null,
+            preferences: null,
+            learningRecords: [],
+            notebookEntries: [],
+            notebookCollections: [],
+            collectionItems: [],
+            studySessions: [],
+            quizAttempts: [],
+            quizAnswers: [],
+            dailyActivities: [],
+            learningEvents: [],
+            userAchievements: [],
+            achievements: [],
+            placementAttempts: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+
+    render(
+      createElement(AuthProvider, {
+        forceMode: "api",
+        children: createElement(ProtectedRoute, {
+          children: createElement("div", null, "Private Learner Data"),
+        }),
+      }),
+    );
+
+    // Must NOT leak private data while loading
+    expect(screen.queryByText("Private Learner Data")).not.toBeInTheDocument();
+    expect(screen.getByText(/Đang khôi phục phiên đăng nhập/i)).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByText("Private Learner Data")).toBeInTheDocument();
+    });
+
+    // Must skip /api/health on successful refresh
+    expect(calledUrls.some((u) => u.endsWith("/api/health"))).toBe(false);
+    expect(calledUrls.filter((u) => u.endsWith("/api/auth/refresh"))).toHaveLength(1);
+    expect(calledUrls.filter((u) => u.endsWith("/api/workspace/hydrate"))).toHaveLength(1);
+
+    const metrics = getLastSessionRestoreMetrics();
+    expect(metrics?.usedHealthFallback).toBe(false);
+    expect(metrics?.outcome).toBe("authenticated");
+
+    // Calling hydrateCloudUser again after already synced must not refetch unnecessarily
+    await hydrateCloudUser("user-fast-1", "fast@vocabup.test");
+    expect(calledUrls.filter((u) => u.endsWith("/api/workspace/hydrate"))).toHaveLength(1);
   });
 });

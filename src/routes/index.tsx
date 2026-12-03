@@ -14,20 +14,20 @@ import { VocabularyPreviewSection } from "@/components/landing/VocabularyPreview
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "VocabUp — Hành trình chinh phục từ vựng tiếng Anh A1 đến TOEIC" },
+      { title: "VocabUp — Học từ vựng tiếng Anh A1–B1 & TOEIC" },
       {
         name: "description",
         content:
-          "VocabUp giúp bạn chinh phục 3,522+ từ vựng tiếng Anh theo nhịp điệu tự nhiên qua Flashcard 3D, Quiz đa dạng, Sổ tay tri thức và thuật toán lặp lại ngắt quãng (SRS).",
+          "VocabUp giúp bạn học từ vựng tiếng Anh từ A1 đến B1 và định hướng TOEIC qua Flashcard, Quiz thích ứng, Sổ tay cá nhân và lặp lại ngắt quãng (SRS).",
       },
       {
         property: "og:title",
-        content: "VocabUp — Hành trình chinh phục từ vựng tiếng Anh",
+        content: "VocabUp — Học từ vựng tiếng Anh A1–B1 & TOEIC",
       },
       {
         property: "og:description",
         content:
-          "Xây dựng vốn từ vựng tiếng Anh bền vững mỗi ngày với Flashcard, bài tập tương tác, Cây tri thức và lộ trình cá nhân hóa.",
+          "Xây dựng vốn từ vựng tiếng Anh A1 đến B1 và TOEIC bền vững mỗi ngày với Flashcard, Quiz đa dạng, Sổ tay và lộ trình cá nhân hóa.",
       },
       { property: "og:type", content: "website" },
       { property: "og:image", content: "/brand/vocabup-og.png" },

@@ -109,7 +109,7 @@ export function HeroSection() {
               </div>
               <div className="flex items-center gap-2">
                 <BadgeCheck className="h-4.5 w-4.5 text-ed-primary" aria-hidden="true" />
-                <span>Chuẩn Oxford &amp; Cambridge CEFR</span>
+                <span>Lộ trình CEFR A1–B1 &amp; TOEIC</span>
               </div>
             </div>
           </div>
@@ -210,7 +210,7 @@ export function HeroSection() {
                 {/* Contextual Example Sentence */}
                 <div className="mt-space-md rounded-lg bg-ed-surface-container p-space-md">
                   <div className="mb-1 ed-label-sm font-bold uppercase text-ed-secondary">
-                    Ngữ cảnh văn học &amp; IELTS
+                    Ngữ cảnh thực tế &amp; TOEIC
                   </div>
                   <p className="ed-body-md italic leading-relaxed text-ed-on-surface">
                     “They refused to{" "}

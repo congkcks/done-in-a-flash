@@ -24,14 +24,26 @@ export interface GeneratedQuiz {
   questions: QuizQuestion[];
 }
 
+export interface SubmitQuizParams {
+  submissionId?: string;
+  quizType?: string;
+  title: string;
+  seed: number;
+  durationMs?: number;
+  answers: QuizAnswerRecord[];
+}
+
+export interface QuizSubmissionResult {
+  ok: boolean;
+  attempt: QuizAttempt;
+  synced: boolean;
+  duplicate?: boolean;
+  error?: string;
+}
+
 export interface QuizRepository {
   generateQuiz(config?: QuizGenerationConfig): GeneratedQuiz;
-  submitQuizAttempt(params: {
-    submissionId?: string;
-    title: string;
-    seed: number;
-    durationMs?: number;
-    answers: QuizAnswerRecord[];
-  }): QuizAttempt;
+  submitQuizAttempt(params: SubmitQuizParams): QuizAttempt;
+  submitQuizAttemptWithSync(params: SubmitQuizParams): Promise<QuizSubmissionResult>;
   getAttempts(): QuizAttempt[];
 }

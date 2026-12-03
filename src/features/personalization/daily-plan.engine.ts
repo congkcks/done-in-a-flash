@@ -27,6 +27,7 @@ export function generateDailyLearningPlan(params: {
   notebookRecords: Record<string, NotebookRecord>;
   activities: LearningActivity[];
   activeSession: StudySession | null;
+  placementKnownWordIds?: ReadonlySet<string>;
   now?: Date;
 }): DailyLearningPlan {
   const now = params.now ?? new Date();
@@ -84,6 +85,7 @@ export function generateDailyLearningPlan(params: {
       limit: desiredNewCount,
       onlyNew: true,
       excludeIds: excludeForNew,
+      ...(params.placementKnownWordIds ? { placementKnownWordIds: params.placementKnownWordIds } : {}),
       now,
     },
   );

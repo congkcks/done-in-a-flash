@@ -2,6 +2,8 @@ import type {
   GeneratedQuiz,
   QuizGenerationConfig,
   QuizRepository,
+  QuizSubmissionResult,
+  SubmitQuizParams,
 } from "@/features/quiz/quiz.repository";
 import { getLocalDateKey } from "@/features/shared/date";
 import {
@@ -105,6 +107,130 @@ function getPoolForConfig(
   }
 }
 
+const SEMANTIC_STOPWORDS = new Set([
+  "a", "an", "the", "to", "of", "in", "on", "at", "for", "with", "by", "from",
+  "and", "or", "not", "is", "are", "be", "being", "that", "this", "it", "its",
+  "something", "someone", "somebody", "anything", "anyone", "used", "especially",
+  "person", "thing", "way", "make", "made", "one", "two", "very", "more", "most",
+]);
+
+const DOMAIN_KEYWORDS: ReadonlyArray<[string, readonly string[]]> = [
+  ["food_drink", ["food", "eat", "drink", "fruit", "vegetable", "plant", "meat", "cook", "meal", "dish", "bread", "sugar", "milk", "water", "tea", "coffee", "kitchen", "ăn", "uống", "món", "rau", "quả", "trái", "thực phẩm", "nấu", "bữa"]],
+  ["person_role", ["person", "someone", "people", "worker", "teacher", "student", "friend", "family", "man", "woman", "child", "doctor", "manager", "officer", "người", "nhân viên", "giáo viên", "học sinh", "gia đình", "bạn"]],
+  ["place_building", ["place", "building", "room", "city", "country", "area", "shop", "school", "office", "house", "street", "station", "airport", "nơi", "phòng", "tòa nhà", "cửa hàng", "thành phố", "địa điểm"]],
+  ["object_device", ["object", "tool", "machine", "device", "vehicle", "clothes", "bag", "paper", "book", "table", "chair", "phone", "computer", "vật", "thiết bị", "máy", "xe", "quần áo", "sách", "đồ"]],
+  ["time_event", ["time", "day", "year", "month", "week", "hour", "minute", "period", "event", "meeting", "moment", "schedule", "thời gian", "ngày", "năm", "tháng", "buổi", "sự kiện", "lịch"]],
+  ["business_work", ["business", "company", "money", "work", "job", "contract", "price", "cost", "pay", "sell", "buy", "market", "trade", "finance", "công ty", "kinh doanh", "tiền", "hợp đồng", "công việc", "giá", "thị trường"]],
+  ["mind_emotion", ["feel", "feeling", "emotion", "think", "thought", "idea", "opinion", "believe", "happy", "sad", "angry", "fear", "hope", "worry", "cảm xúc", "suy nghĩ", "ý kiến", "tình cảm", "hy vọng", "lo lắng"]],
+  ["nature_weather", ["weather", "rain", "sun", "wind", "river", "sea", "animal", "tree", "earth", "sky", "mountain", "forest", "thời tiết", "thiên nhiên", "động vật", "cây", "biển", "núi", "mưa"]],
+  ["abstract_quality", ["quality", "state", "condition", "ability", "situation", "appearance", "system", "process", "level", "effect", "result", "reason", "tính chất", "trạng thái", "tình huống", "hệ thống", "quá trình", "kết quả"]],
+  ["motion_action", ["move", "go", "come", "walk", "run", "bring", "take", "carry", "put", "send", "turn", "leave", "arrive", "đi", "chạy", "mang", "đưa", "chuyển", "rời", "đến"]],
+  ["communication", ["say", "tell", "speak", "talk", "ask", "answer", "write", "read", "explain", "report", "announce", "discuss", "nói", "hỏi", "viết", "trả lời", "báo cáo", "thảo luận", "giải thích"]],
+];
+
+interface SemanticProfile {
+  domains: Set<string>;
+  tokens: Set<string>;
+  isMultiWord: boolean;
+}
+
+const semanticProfileCache = new WeakMap<VocabularyEntry, SemanticProfile>();
+
+function getSemanticProfile(entry: VocabularyEntry): SemanticProfile {
+  const cached = semanticProfileCache.get(entry);
+  if (cached) return cached;
+
+  const textParts = [
+    ...entry.tags,
+    ...entry.meanings.flatMap((m) => [m.meaningEn ?? "", m.meaningVi]),
+  ];
+  const combined = textParts.join(" ").toLowerCase();
+  const rawTokens = combined.split(/[^a-zA-ZÀ-ỹ0-9]+/).filter((t) => t.length >= 3);
+  const tokens = new Set<string>();
+  for (const tok of rawTokens) {
+    if (!SEMANTIC_STOPWORDS.has(tok)) {
+      tokens.add(tok);
+    }
+  }
+
+  const domains = new Set<string>();
+  for (const [domain, keywords] of DOMAIN_KEYWORDS) {
+    for (const kw of keywords) {
+      if (tokens.has(kw) || (kw.includes(" ") && combined.includes(kw))) {
+        domains.add(domain);
+        break;
+      }
+    }
+  }
+
+  const profile: SemanticProfile = {
+    domains,
+    tokens,
+    isMultiWord: entry.word.trim().includes(" "),
+  };
+  semanticProfileCache.set(entry, profile);
+  return profile;
+}
+
+function scoreDistractorCompatibility(
+  target: VocabularyEntry,
+  targetProfile: SemanticProfile,
+  candidate: VocabularyEntry,
+  rng: () => number,
+): number {
+  const candProfile = getSemanticProfile(candidate);
+  let score = 0;
+
+  // Primary POS match bonus
+  if (candidate.partOfSpeech[0] === target.partOfSpeech[0]) {
+    score += 20;
+  }
+
+  // Same CEFR / TOEIC level tier
+  if (candidate.level && target.level && candidate.level === target.level) {
+    score += 18;
+  }
+
+  // Word shape match (single word vs phrase)
+  if (candProfile.isMultiWord === targetProfile.isMultiWord) {
+    score += 12;
+  }
+
+  // Similar word length avoids dead-obvious length outliers
+  const lenDiff = Math.abs(candidate.word.length - target.word.length);
+  if (lenDiff <= 3) score += 8;
+  else if (lenDiff <= 6) score += 3;
+
+  // Tag overlap
+  for (const tag of target.tags) {
+    if (candidate.tags.includes(tag)) score += 18;
+  }
+
+  // Domain compatibility: reward shared domain, penalize disjoint known domains
+  if (targetProfile.domains.size > 0 && candProfile.domains.size > 0) {
+    let sharedDomains = 0;
+    for (const d of targetProfile.domains) {
+      if (candProfile.domains.has(d)) sharedDomains += 1;
+    }
+    if (sharedDomains > 0) {
+      score += sharedDomains * 45;
+    } else {
+      score -= 25;
+    }
+  }
+
+  // Lexical content token overlap in meanings
+  let sharedTokens = 0;
+  for (const tok of targetProfile.tokens) {
+    if (candProfile.tokens.has(tok)) sharedTokens += 1;
+  }
+  score += Math.min(45, sharedTokens * 15);
+
+  // Small deterministic jitter so different seeds vary choices among top-compatible words
+  score += rng() * 6;
+  return score;
+}
+
 function pickCompatibleDistractorEntries(
   target: VocabularyEntry,
   allEntries: readonly VocabularyEntry[],
@@ -115,42 +241,101 @@ function pickCompatibleDistractorEntries(
 ): string[] {
   const targetPos = new Set(target.partOfSpeech);
   const samePosBucket: VocabularyEntry[] = [];
-  for (const pos of targetPos) {
-    for (const candidate of allEntries) {
-      if (candidate.id !== target.id && candidate.partOfSpeech.includes(pos)) {
-        samePosBucket.push(candidate);
-      }
+  const seenBucketIds = new Set<string>();
+  for (const candidate of allEntries) {
+    if (candidate.id === target.id || seenBucketIds.has(candidate.id)) continue;
+    if (candidate.partOfSpeech.some((pos) => targetPos.has(pos))) {
+      seenBucketIds.add(candidate.id);
+      samePosBucket.push(candidate);
     }
   }
 
-  const pickFrom = (candidates: readonly VocabularyEntry[], chosen: string[], usedLabels: Set<string>) => {
-    if (chosen.length >= count) return;
-    // Sample randomly without shuffling all 3,522 items repeatedly
+  const targetProfile = getSemanticProfile(target);
+
+  const pickScoredFrom = (
+    candidates: readonly VocabularyEntry[],
+    chosen: string[],
+    usedLabels: Set<string>,
+  ) => {
+    if (chosen.length >= count || candidates.length === 0) return;
+
+    // Sample a diverse window deterministically, plus include same-domain matches so
+    // strong semantic peers (e.g. food nouns for "potato") are always surfaced.
+    const scoredCandidates: Array<{ candidate: VocabularyEntry; label: string; score: number }> = [];
+    const seenSampleIds = new Set<string>();
     const total = candidates.length;
-    if (total === 0) return;
-    const maxAttempts = Math.min(total * 3, 250);
-    for (let attempt = 0; attempt < maxAttempts && chosen.length < count; attempt += 1) {
-      const candidate = candidates[Math.floor(rng() * total)];
-      if (!candidate || candidate.id === target.id) continue;
+    const sampleSize = Math.min(total, 260);
+
+    // First pass: check a deterministic stride / domain-matched subset up to 450 items
+    const stride = total > 450 ? Math.max(1, Math.floor(total / 300)) : 1;
+    const startOffset = Math.floor(rng() * total);
+    for (let i = 0; i < total && scoredCandidates.length < sampleSize; i += stride) {
+      const candidate = candidates[(startOffset + i) % total];
+      if (!candidate || candidate.id === target.id || seenSampleIds.has(candidate.id)) continue;
+      seenSampleIds.add(candidate.id);
       const wordLower = normalizeEnglish(candidate.word);
       if (excludeTermsLower.has(wordLower)) continue;
-
       const label = labelFor(candidate);
       if (!label) continue;
       const labelNorm = label.trim().toLowerCase();
       if (!labelNorm || usedLabels.has(labelNorm) || excludeTermsLower.has(labelNorm)) continue;
 
+      scoredCandidates.push({
+        candidate,
+        label,
+        score: scoreDistractorCompatibility(target, targetProfile, candidate, rng),
+      });
+    }
+
+    // Also probe additional same-domain candidates across the full bucket if target has domains
+    if (targetProfile.domains.size > 0 && total > 300) {
+      for (const candidate of candidates) {
+        if (seenSampleIds.has(candidate.id) || candidate.id === target.id) continue;
+        const candProfile = getSemanticProfile(candidate);
+        let sharesDomain = false;
+        for (const d of targetProfile.domains) {
+          if (candProfile.domains.has(d)) {
+            sharesDomain = true;
+            break;
+          }
+        }
+        if (!sharesDomain) continue;
+        seenSampleIds.add(candidate.id);
+        const wordLower = normalizeEnglish(candidate.word);
+        if (excludeTermsLower.has(wordLower)) continue;
+        const label = labelFor(candidate);
+        if (!label) continue;
+        const labelNorm = label.trim().toLowerCase();
+        if (!labelNorm || usedLabels.has(labelNorm) || excludeTermsLower.has(labelNorm)) continue;
+        scoredCandidates.push({
+          candidate,
+          label,
+          score: scoreDistractorCompatibility(target, targetProfile, candidate, rng),
+        });
+        if (scoredCandidates.length >= 340) break;
+      }
+    }
+
+    scoredCandidates.sort((a, b) => b.score - a.score);
+
+    for (const item of scoredCandidates) {
+      if (chosen.length >= count) break;
+      const wordLower = normalizeEnglish(item.candidate.word);
+      const labelNorm = item.label.trim().toLowerCase();
+      if (excludeTermsLower.has(wordLower) || usedLabels.has(labelNorm) || excludeTermsLower.has(labelNorm)) {
+        continue;
+      }
       usedLabels.add(labelNorm);
       excludeTermsLower.add(wordLower);
-      chosen.push(label);
+      chosen.push(item.label);
     }
   };
 
   const chosen: string[] = [];
   const usedLabels = new Set<string>();
-  pickFrom(samePosBucket, chosen, usedLabels);
+  pickScoredFrom(samePosBucket, chosen, usedLabels);
   if (chosen.length < count) {
-    pickFrom(allEntries, chosen, usedLabels);
+    pickScoredFrom(allEntries, chosen, usedLabels);
   }
   return chosen;
 }
@@ -212,12 +397,18 @@ function buildViToEnQuestion(
   // Avoid ambiguous meanings shared by multiple words in the dataset
   const sameMeaningEntries =
     store.indexes.byMeaningViNormalized.get(meaning.meaningVi.trim().toLowerCase()) ?? [];
-  const exclude = new Set<string>([normalizeEnglish(entry.word)]);
+  const exclude = new Set<string>([
+    normalizeEnglish(entry.word),
+    ...entry.wordForms.map((wf) => normalizeEnglish(wf.form)),
+  ]);
   for (const other of sameMeaningEntries) {
     exclude.add(normalizeEnglish(other.word));
   }
   for (const syn of entry.synonyms) {
     exclude.add(normalizeEnglish(syn));
+  }
+  for (const wf of entry.wordForms) {
+    exclude.add(normalizeEnglish(wf.form));
   }
 
   const distractors = pickCompatibleDistractorEntries(
@@ -265,8 +456,12 @@ function buildEnDefinitionQuestion(
   const meaning = entry.meanings.find((m) => Boolean(m.meaningEn && m.meaningEn.trim().length > 0));
   if (!meaning || !meaning.meaningEn) return null;
 
-  const exclude = new Set<string>([normalizeEnglish(entry.word)]);
+  const exclude = new Set<string>([
+    normalizeEnglish(entry.word),
+    ...entry.wordForms.map((wf) => normalizeEnglish(wf.form)),
+  ]);
   for (const syn of entry.synonyms) exclude.add(normalizeEnglish(syn));
+  for (const wf of entry.wordForms) exclude.add(normalizeEnglish(wf.form));
 
   const distractors = pickCompatibleDistractorEntries(
     entry,
@@ -338,45 +533,83 @@ function buildContextChoiceQuestion(
   rng: () => number,
   index: number,
 ): QuizQuestion | null {
+  // Prefer base-form examples first so options match grammatical slot cleanly
+  const candidates: Array<{
+    meaning: VocabularyEntry["meanings"][number];
+    ex: VocabularyEntry["meanings"][number]["examples"][number];
+    built: { maskedSentence: string; removedText: string };
+    matchedFormType: string | null;
+  }> = [];
+
   for (const meaning of entry.meanings) {
     for (const ex of meaning.examples) {
       const built = buildFillBlankFromExample(ex.sentence, ex.highlight);
       if (!built) continue;
-
-      const correct = built.removedText;
-      const exclude = new Set<string>([
-        normalizeEnglish(entry.word),
-        normalizeEnglish(correct),
-      ]);
-      for (const syn of entry.synonyms) exclude.add(normalizeEnglish(syn));
-
-      const distractors = pickCompatibleDistractorEntries(
-        entry,
-        allEntries,
-        rng,
-        3,
-        exclude,
-        (candidate) => candidate.word,
-      );
-      if (distractors.length < 3) return null;
-
-      const options = seededShuffle([correct, ...distractors], rng);
-      return {
-        id: `q-ctx-${entry.id}-${index}`,
-        kind: "context-choice",
-        wordId: entry.id,
-        vocabularyId: entry.id,
-        meaningId: meaning.id,
-        level: entry.level,
-        prompt: "Chọn từ vựng phù hợp nhất để hoàn thành câu ví dụ:",
-        sentenceWithBlank: built.maskedSentence,
-        translation: ex.translation,
-        options,
-        correctAnswer: correct,
-        explanation: `Đáp án đúng là "${correct}" — "${ex.sentence}".`,
-        sourceRef: { id: entry.id, word: entry.word, slug: entry.slug, meaningId: meaning.id },
-      };
+      const removedLower = normalizeEnglish(built.removedText);
+      const isBase = removedLower === normalizeEnglish(entry.word);
+      const matchedForm = isBase
+        ? null
+        : entry.wordForms.find((wf) => normalizeEnglish(wf.form) === removedLower)?.type ?? null;
+      candidates.push({ meaning, ex, built, matchedFormType: matchedForm });
     }
+  }
+
+  candidates.sort((a, b) => {
+    const aBase = normalizeEnglish(a.built.removedText) === normalizeEnglish(entry.word) ? 0 : 1;
+    const bBase = normalizeEnglish(b.built.removedText) === normalizeEnglish(entry.word) ? 0 : 1;
+    return aBase - bBase;
+  });
+
+  for (const item of candidates) {
+    const { meaning, ex, built, matchedFormType } = item;
+    const correct = built.removedText;
+    const exclude = new Set<string>([
+      normalizeEnglish(entry.word),
+      normalizeEnglish(correct),
+      ...entry.synonyms.map(normalizeEnglish),
+      ...entry.antonyms.map(normalizeEnglish),
+      ...entry.wordForms.map((wf) => normalizeEnglish(wf.form)),
+    ]);
+
+    const distractors = pickCompatibleDistractorEntries(
+      entry,
+      allEntries,
+      rng,
+      3,
+      exclude,
+      (candidate) => {
+        if (
+          candidate.meanings.some(
+            (m) => m.meaningVi.trim().toLowerCase() === meaning.meaningVi.trim().toLowerCase(),
+          )
+        ) {
+          return null;
+        }
+        if (matchedFormType) {
+          const matchingForm = candidate.wordForms.find((wf) => wf.type === matchedFormType)?.form;
+          return matchingForm ?? null;
+        }
+        return candidate.word;
+      },
+    );
+    if (distractors.length < 3) continue;
+
+    const options = seededShuffle([correct, ...distractors], rng);
+    return {
+      id: `q-ctx-${entry.id}-${index}`,
+      kind: "context-choice",
+      wordId: entry.id,
+      vocabularyId: entry.id,
+      meaningId: meaning.id,
+      level: entry.level,
+      prompt: "Chọn từ vựng phù hợp nhất để hoàn thành câu ví dụ:",
+      sentenceWithBlank: built.maskedSentence,
+      translation: ex.translation,
+      options,
+      correctAnswer: correct,
+      explanation: `Đáp án đúng là "${correct}" — "${ex.sentence}" (${ex.translation}).`,
+      sourceRef: { id: entry.id, word: entry.word, slug: entry.slug, meaningId: meaning.id },
+    };
   }
   return null;
 }
@@ -388,7 +621,10 @@ function buildListeningQuestion(
   index: number,
 ): QuizQuestion | null {
   const meaning = entry.meanings[0];
-  const exclude = new Set<string>([normalizeEnglish(entry.word)]);
+  const exclude = new Set<string>([
+    normalizeEnglish(entry.word),
+    ...entry.wordForms.map((wf) => normalizeEnglish(wf.form)),
+  ]);
   const distractors = pickCompatibleDistractorEntries(
     entry,
     allEntries,
@@ -532,7 +768,10 @@ function buildWordFormQuestion(
     rng,
     3,
     exclude,
-    (candidate) => candidate.wordForms[0]?.form ?? candidate.word,
+    (candidate) =>
+      candidate.wordForms.find((wf) => wf.type === targetForm.type)?.form ??
+      candidate.wordForms[0]?.form ??
+      null,
   );
   if (distractors.length < 3) return null;
 
@@ -807,7 +1046,106 @@ export const mockQuizRepository: QuizRepository = {
     return attempt;
   },
 
+  async submitQuizAttemptWithSync(params: SubmitQuizParams): Promise<QuizSubmissionResult> {
+    const existing = params.submissionId
+      ? getPersistedState().quizAttempts.find((a) => a.id === params.submissionId)
+      : undefined;
+    const attempt = this.submitQuizAttempt(params);
+    return {
+      ok: true,
+      attempt,
+      synced: true,
+      duplicate: Boolean(existing),
+    };
+  },
+
   getAttempts(): QuizAttempt[] {
     return getPersistedState().quizAttempts;
   },
 };
+
+/**
+ * Validates generated quiz questions for quality issues:
+ * - Duplicate options (case-insensitive)
+ * - Missing correctAnswer in options
+ * - Distractors overlapping with target word's synonyms/antonyms/wordForms
+ * - Distractors with incompatible part-of-speech
+ * - Unmasked answer in fill-blank / context-choice sentences
+ */
+export function validateQuizQuestionQuality(
+  question: QuizQuestion,
+  store: VocabularyDatasetStore = getVocabularyStoreSnapshot(),
+): string[] {
+  const issues: string[] = [];
+  const target = store.indexes.byId.get(question.vocabularyId);
+  if (!target) {
+    issues.push(`Unknown vocabularyId: ${question.vocabularyId}`);
+    return issues;
+  }
+
+  if (question.kind === "context-choice") {
+    if (!question.sentenceWithBlank.includes("______")) {
+      issues.push(`${question.id}: sentenceWithBlank missing blank placeholder`);
+    }
+    if (
+      question.sentenceWithBlank
+        .toLowerCase()
+        .includes(question.correctAnswer.trim().toLowerCase())
+    ) {
+      issues.push(`${question.id}: sentenceWithBlank leaks answer "${question.correctAnswer}"`);
+    }
+  }
+
+  if (question.kind === "fill-blank") {
+    if (!question.sentence.includes("______")) {
+      issues.push(`${question.id}: fill-blank sentence missing blank placeholder`);
+    }
+  }
+
+  if ("options" in question) {
+    const normalized = question.options.map((o) => normalizeEnglish(o));
+    if (new Set(normalized).size !== question.options.length) {
+      issues.push(`${question.id}: duplicate options found`);
+    }
+    if (!question.options.includes(question.correctAnswer)) {
+      issues.push(`${question.id}: correctAnswer missing from options`);
+    }
+
+    const targetPos = new Set(target.partOfSpeech);
+    const forbidAntonyms =
+      question.kind === "synonym" ||
+      question.kind === "antonym" ||
+      question.kind === "context-choice";
+    const forbiddenDistractors = new Set<string>([
+      normalizeEnglish(target.word),
+      ...target.synonyms.map(normalizeEnglish),
+      ...(forbidAntonyms ? target.antonyms.map(normalizeEnglish) : []),
+      ...(question.kind !== "word-form" ? target.wordForms.map((wf) => normalizeEnglish(wf.form)) : []),
+    ]);
+
+    for (const opt of question.options) {
+      if (opt === question.correctAnswer) continue;
+      const optNorm = normalizeEnglish(opt);
+      if (forbiddenDistractors.has(optNorm)) {
+        issues.push(`${question.id}: distractor "${opt}" collides with target/synonym/antonym/wordForm`);
+      }
+
+      if (
+        question.kind === "vi-to-en" ||
+        question.kind === "en-definition" ||
+        question.kind === "context-choice" ||
+        question.kind === "listening"
+      ) {
+        const matchedEntries = store.entries.filter((e) => normalizeEnglish(e.word) === optNorm);
+        if (
+          matchedEntries.length > 0 &&
+          !matchedEntries.some((m) => m.partOfSpeech.some((p) => targetPos.has(p)))
+        ) {
+          issues.push(`${question.id}: distractor "${opt}" has incompatible POS with "${target.word}"`);
+        }
+      }
+    }
+  }
+
+  return issues;
+}

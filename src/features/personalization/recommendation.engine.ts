@@ -41,6 +41,7 @@ export interface RecommendationQueryOptions {
   includeMastered?: boolean;
   onlyNew?: boolean;
   excludeIds?: ReadonlySet<string>;
+  placementKnownWordIds?: ReadonlySet<string>;
   weights?: Partial<RecommendationWeights>;
   now?: Date;
 }
@@ -112,8 +113,14 @@ export function rankVocabularyRecommendations(
 
     const record =
       params.learningRecords[entry.id] ?? createEmptyLearningRecord(entry.id, params.profile.id);
+    const isPlacementKnown = Boolean(options.placementKnownWordIds?.has(entry.id));
     const isDue = isLearningRecordDue(record, now);
-    const isNew = record.status === "new" && record.reviewCount === 0 && record.correctCount === 0;
+    const isNew =
+      !isPlacementKnown &&
+      record.status === "new" &&
+      record.reviewCount === 0 &&
+      record.correctCount === 0 &&
+      record.incorrectCount === 0;
 
     if (onlyNew && !isNew) continue;
     if (!includeMastered && record.status === "mastered" && !isDue) continue;

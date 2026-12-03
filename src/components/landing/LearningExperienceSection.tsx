@@ -32,7 +32,7 @@ const METHOD_STEPS = [
     tabLabel: "3. Mini Quiz",
     title: "Thử thách ngữ cảnh (Quiz)",
     description:
-      "Vận dụng tức thời vào câu ghép, ngữ cảnh thi cử IELTS/TOEIC và đối thoại thực chiến.",
+      "Vận dụng tức thời vào câu ví dụ, ngữ cảnh giao tiếp hằng ngày và luyện thi TOEIC.",
   },
   {
     index: 3,
@@ -165,7 +165,7 @@ export function LearningExperienceSection() {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="rounded bg-ed-secondary-container px-2 py-0.5 text-[11px] font-bold text-ed-on-secondary-container">
-                          CEFR B2
+                          CEFR B1
                         </span>
                         <span className="ed-label-sm text-ed-outline">verb / intransitive</span>
                       </div>

@@ -17,8 +17,18 @@ import type {
   UserProfile,
   VocabularyRecommendation,
 } from "@/features/personalization/personalization.types";
+import {
+  collectPlacementKnownWordIds,
+  compareLearningLevels,
+  suggestTargetLevel,
+} from "@/features/personalization/placement-test.engine";
 import { rankVocabularyRecommendations } from "@/features/personalization/recommendation.engine";
 import type { QuizRepository } from "@/features/quiz/quiz.repository";
+import {
+  applyQuizAnswerToLearningRecord,
+  createEmptyLearningRecord,
+} from "@/features/shared/learning-rules";
+import type { LearningRecord } from "@/features/shared/types";
 import { getVocabularyStoreSnapshot } from "@/features/vocabulary/vocabulary.loader";
 
 export function createApiPersonalizationRepository(
@@ -66,6 +76,7 @@ export function createApiPersonalizationRepository(
       const store = getVocabularyStoreSnapshot();
       if (store.status !== "ready") return [];
       const snap = getCloudSnapshot();
+      const placementKnownWordIds = collectPlacementKnownWordIds(snap.placementHistory);
       return rankVocabularyRecommendations(
         {
           entries: store.entries,
@@ -75,13 +86,14 @@ export function createApiPersonalizationRepository(
           learningRecords: snap.learningRecords,
           notebookRecords: snap.notebookRecords,
         },
-        { limit },
+        { limit, placementKnownWordIds },
       );
     },
 
     getDailyPlan(): DailyLearningPlan {
       const store = getVocabularyStoreSnapshot();
       const snap = getCloudSnapshot();
+      const placementKnownWordIds = collectPlacementKnownWordIds(snap.placementHistory);
       return generateDailyLearningPlan({
         entries: store.entries,
         toeicCollectionIds: store.indexes.toeicCollectionIds,
@@ -91,6 +103,7 @@ export function createApiPersonalizationRepository(
         notebookRecords: snap.notebookRecords,
         activities: snap.activities,
         activeSession: snap.activeFlashcardSession,
+        placementKnownWordIds,
       });
     },
 
@@ -99,35 +112,75 @@ export function createApiPersonalizationRepository(
     },
 
     async savePlacementResult(result: PlacementTestResult): Promise<PlacementTestResult> {
+      const snap = getCloudSnapshot();
+      const recommendedTarget =
+        result.recommendedTargetLevel ??
+        suggestTargetLevel(result.estimatedLevel, {
+          learningPurpose: snap.profile.learningPurpose,
+          targetExam: snap.preferences.targetExam,
+        });
+
+      const nextTargetLevel =
+        compareLearningLevels(snap.profile.targetLevel, result.estimatedLevel) <= 0
+          ? recommendedTarget
+          : snap.profile.targetLevel;
+
+      const enrichedResult: PlacementTestResult = {
+        ...result,
+        recommendedTargetLevel: recommendedTarget,
+      };
+
+      const now = new Date();
+      const answeredItems = enrichedResult.answeredItems ?? [];
+      const recordUpdates: LearningRecord[] = [];
+      const nextRecords: Record<string, LearningRecord> = { ...snap.learningRecords };
+      for (const item of answeredItems) {
+        if (!item.vocabularyId) continue;
+        const existing =
+          nextRecords[item.vocabularyId] ??
+          createEmptyLearningRecord(item.vocabularyId, snap.userId);
+        const updatedRec = applyQuizAnswerToLearningRecord(existing, item.isCorrect, now);
+        nextRecords[item.vocabularyId] = updatedRec;
+        recordUpdates.push(updatedRec);
+      }
+
       updateCloudSnapshot((prev) => ({
         ...prev,
-        placementHistory: [result, ...prev.placementHistory].slice(0, 10),
+        learningRecords: nextRecords,
+        placementHistory: [enrichedResult, ...prev.placementHistory].slice(0, 10),
       }));
 
-      await this.updateProfile({ englishLevel: result.estimatedLevel });
+      await this.updateProfile({
+        englishLevel: enrichedResult.estimatedLevel,
+        targetLevel: nextTargetLevel,
+      });
 
       await enqueueCloudMutation({
-        id: `placement-${result.id}`,
+        id: `placement-${enrichedResult.id}`,
         kind: "upsert",
         description: "Lưu kết quả kiểm tra đầu vào",
         run: async () => {
           await apiRequest("/api/placement-tests", {
             method: "POST",
             body: JSON.stringify({
-              estimatedLevel: result.estimatedLevel,
-              score: result.score,
-              totalQuestions: result.totalQuestions,
+              estimatedLevel: enrichedResult.estimatedLevel,
+              targetLevel: nextTargetLevel,
+              score: enrichedResult.score,
+              totalQuestions: enrichedResult.totalQuestions,
               assessmentDetails: {
-                breakdownByLevel: result.breakdownByLevel,
-                disclaimer: result.disclaimer,
+                breakdownByLevel: enrichedResult.breakdownByLevel,
+                recommendedTargetLevel: recommendedTarget,
+                answeredItems,
+                disclaimer: enrichedResult.disclaimer,
               },
-              completedAt: result.completedAt,
+              recordUpdates,
+              completedAt: enrichedResult.completedAt,
             }),
           });
         },
       });
 
-      return result;
+      return enrichedResult;
     },
 
     generateAdaptiveQuiz(options: { count?: number; seed?: number } = {}) {

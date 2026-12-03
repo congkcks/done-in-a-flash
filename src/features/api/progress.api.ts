@@ -186,9 +186,22 @@ export function createApiProgressRepository(): ProgressRepository {
             : store.indexes.byLevel.get(preferredLevel) ?? store.entries
           : [];
       const lessonPool = preferredPool.length > 0 ? preferredPool : store.entries;
+      const placementKnownIds = new Set<string>();
+      for (const attempt of snap.placementHistory) {
+        for (const item of attempt.answeredItems ?? []) {
+          if (item.isCorrect) placementKnownIds.add(item.vocabularyId);
+        }
+      }
       const unlearnedInLevel = lessonPool.filter((entry) => {
+        if (placementKnownIds.has(entry.id)) return false;
         const rec = snap.learningRecords[entry.id];
-        return !rec || (rec.reviewCount === 0 && rec.correctCount === 0);
+        return (
+          !rec ||
+          (rec.status === "new" &&
+            rec.reviewCount === 0 &&
+            rec.correctCount === 0 &&
+            rec.incorrectCount === 0)
+        );
       });
       const quickWordIds = (unlearnedInLevel.length > 0 ? unlearnedInLevel : lessonPool)
         .slice(0, QUICK_LESSON_SIZE)

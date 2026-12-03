@@ -9,7 +9,7 @@ import {
   Search,
 } from "lucide-react";
 
-type FilterCategory = "all" | "ielts" | "toeic" | "oxford";
+type FilterCategory = "all" | "a1-a2" | "b1" | "toeic";
 
 interface LexiconPreviewCard {
   id: string;
@@ -25,9 +25,9 @@ interface LexiconPreviewCard {
 
 const FILTER_OPTIONS: { id: FilterCategory; label: string }[] = [
   { id: "all", label: "Tất cả" },
-  { id: "ielts", label: "IELTS 7.5+" },
+  { id: "a1-a2", label: "Nền tảng A1–A2" },
+  { id: "b1", label: "Trung cấp B1" },
   { id: "toeic", label: "TOEIC Công sở" },
-  { id: "oxford", label: "Oxford 3000" },
 ];
 
 const METRICS = [
@@ -35,25 +35,25 @@ const METRICS = [
     icon: BookOpen,
     iconBg: "bg-ed-primary-fixed text-ed-primary",
     value: "3,522+",
-    label: "Từ vựng tuyển chọn Oxford",
+    label: "Từ vựng chuẩn hóa song ngữ",
   },
   {
     icon: History,
     iconBg: "bg-ed-secondary-fixed text-ed-secondary",
     value: "4,408+",
-    label: "Ngữ cảnh văn học thực tế",
+    label: "Câu ví dụ ngữ cảnh thực tế",
   },
   {
     icon: Award,
     iconBg: "bg-ed-surface-container text-ed-primary",
-    value: "6 Cấp độ",
-    label: "Khung CEFR A1 đến C2",
+    value: "A1 – B1",
+    label: "Lộ trình CEFR & TOEIC",
   },
   {
     icon: AudioLines,
     iconBg: "bg-ed-tertiary-fixed text-ed-tertiary",
     value: "100%",
-    label: "Âm thanh chuẩn bản xứ",
+    label: "Phát âm Anh-Mỹ & Anh-Anh",
   },
 ] as const;
 
@@ -62,8 +62,8 @@ const LEXICON_CARDS: LexiconPreviewCard[] = [
     id: "resilient",
     word: "resilient",
     ipa: "/rɪˈzɪl.jənt/",
-    badge: "IELTS 7.5 · ADJ",
-    category: "ielts",
+    badge: "B1 · ADJ",
+    category: "b1",
     meaningVi: "Kiên cường, phục hồi nhanh",
     example: "“A resilient economy can absorb external shocks.”",
     etymology: "Gốc: La-tinh (resilire)",
@@ -73,8 +73,8 @@ const LEXICON_CARDS: LexiconPreviewCard[] = [
     id: "persevere",
     word: "persevere",
     ipa: "/ˌpɜː.sɪˈvɪər/",
-    badge: "OXFORD B2 · VERB",
-    category: "oxford",
+    badge: "B1 · VERB",
+    category: "b1",
     meaningVi: "Kiên trì, bền chí theo đuổi",
     example: "“She persevered in her studies until she achieved fluency.”",
     etymology: "Gốc: La-tinh (perseverare)",
@@ -84,8 +84,8 @@ const LEXICON_CARDS: LexiconPreviewCard[] = [
     id: "lucid",
     word: "lucid",
     ipa: "/ˈluː.sɪd/",
-    badge: "ACADEMIC C1 · ADJ",
-    category: "ielts",
+    badge: "A2 – B1 · ADJ",
+    category: "a1-a2",
     meaningVi: "Minh bạch, rõ ràng, sáng tỏ",
     example: "“He gave a wonderfully lucid explanation of the concept.”",
     etymology: "Gốc: La-tinh (lux - ánh sáng)",
@@ -95,7 +95,7 @@ const LEXICON_CARDS: LexiconPreviewCard[] = [
     id: "ambiguous",
     word: "ambiguous",
     ipa: "/æmˈbɪɡ.ju.əs/",
-    badge: "TOEIC 800+ · ADJ",
+    badge: "TOEIC · ADJ",
     category: "toeic",
     meaningVi: "Mơ hồ, nước đôi, đa nghĩa",
     example: "“The contractual agreement had several ambiguous clauses.”",

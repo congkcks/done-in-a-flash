@@ -28,6 +28,7 @@ import {
   resolveApiConfig,
   type AppOperatingMode,
 } from "@/features/api/config";
+import { hydrateCloudUser } from "@/features/api/sync.service";
 import {
   hydrateDemoAuth,
   registerDemo,
@@ -36,6 +37,24 @@ import {
   subscribeDemoAuth,
 } from "@/features/shared/demo-auth";
 import type { LearningLevel } from "@/features/shared/types";
+import {
+  getVocabularyStoreSnapshot,
+  loadVocabularyDataset,
+} from "@/features/vocabulary/vocabulary.loader";
+
+export interface SessionRestoreMetrics {
+  refreshMs: number;
+  healthFallbackMs: number;
+  totalAuthMs: number;
+  usedHealthFallback: boolean;
+  outcome: "authenticated" | "unauthenticated" | "error";
+}
+
+let lastSessionRestoreMetrics: SessionRestoreMetrics | null = null;
+
+export function getLastSessionRestoreMetrics(): SessionRestoreMetrics | null {
+  return lastSessionRestoreMetrics;
+}
 
 export type AuthLifecycleStatus = "loading" | "authenticated" | "unauthenticated" | "error";
 
@@ -106,25 +125,79 @@ export function AuthProvider({
     setStatus("loading");
     setError(null);
 
+    const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const nowMs = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+
+    // Start preloading public vocabulary JSON in parallel with session restore
+    if (getVocabularyStoreSnapshot().status === "idle") {
+      void loadVocabularyDataset();
+    }
+
+    const sessionRes = await refreshSessionApi();
+    const refreshMs = Math.round(nowMs() - t0);
+
+    if (sessionRes.ok && sessionRes.user) {
+      setSchemaReady(true);
+      // Kick off cloud workspace hydration immediately without waiting for an extra React commit
+      void hydrateCloudUser(sessionRes.user.id, sessionRes.user.email);
+      setUser(sessionRes.user);
+      setStatus("authenticated");
+      lastSessionRestoreMetrics = {
+        refreshMs,
+        healthFallbackMs: 0,
+        totalAuthMs: Math.round(nowMs() - t0),
+        usedHealthFallback: false,
+        outcome: "authenticated",
+      };
+      return;
+    }
+
+    // 401/403 means backend is reachable & DB checked the token, user just isn't signed in
+    if (sessionRes.status === 401 || sessionRes.status === 403) {
+      setSchemaReady(true);
+      setUser(null);
+      setStatus("unauthenticated");
+      lastSessionRestoreMetrics = {
+        refreshMs,
+        healthFallbackMs: 0,
+        totalAuthMs: Math.round(nowMs() - t0),
+        usedHealthFallback: false,
+        outcome: "unauthenticated",
+      };
+      return;
+    }
+
+    // Only probe /api/health if /api/auth/refresh failed with network error or 5xx
+    const tHealth = nowMs();
     const health = await checkBackendHealth();
+    const healthFallbackMs = Math.round(nowMs() - tHealth);
     setSchemaReady(health.databaseConnected);
+
     if (!health.ok) {
       setStatus("error");
       setError(
         health.error ??
           "Không thể kết nối máy chủ NestJS hoặc cơ sở dữ liệu PostgreSQL (DATABASE_URL).",
       );
+      lastSessionRestoreMetrics = {
+        refreshMs,
+        healthFallbackMs,
+        totalAuthMs: Math.round(nowMs() - t0),
+        usedHealthFallback: true,
+        outcome: "error",
+      };
       return;
     }
 
-    const sessionRes = await refreshSessionApi();
-    if (sessionRes.ok && sessionRes.user) {
-      setUser(sessionRes.user);
-      setStatus("authenticated");
-    } else {
-      setUser(null);
-      setStatus("unauthenticated");
-    }
+    setUser(null);
+    setStatus("unauthenticated");
+    lastSessionRestoreMetrics = {
+      refreshMs,
+      healthFallbackMs,
+      totalAuthMs: Math.round(nowMs() - t0),
+      usedHealthFallback: true,
+      outcome: "unauthenticated",
+    };
   }, []);
 
   useEffect(() => {
@@ -369,10 +442,32 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
 
   if (status === "loading") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-4">
-        <div className="dashboard-card p-8 text-center" role="status">
-          <Loader2 className="mx-auto mb-3 size-7 animate-spin text-primary" aria-hidden="true" />
-          <p className="font-display text-base font-semibold">Đang khôi phục phiên đăng nhập...</p>
+      <div className="min-h-screen bg-background">
+        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8">
+          <div className="mb-6 flex items-center justify-between rounded-xl border border-border bg-card px-5 py-3.5">
+            <div className="flex items-center gap-3">
+              <span className="h-7 w-28 animate-pulse rounded-md bg-muted" />
+            </div>
+            <div className="inline-flex items-center gap-2 rounded-full bg-sage-soft px-3 py-1.5 text-xs font-medium text-primary" role="status">
+              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+              <span>Đang khôi phục phiên đăng nhập...</span>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[0, 1, 2, 3].map((idx) => (
+              <div key={idx} className="dashboard-card space-y-3 p-5">
+                <div className="h-4 w-24 animate-pulse rounded bg-muted" />
+                <div className="h-7 w-16 animate-pulse rounded bg-muted" />
+                <div className="h-3 w-32 animate-pulse rounded bg-muted/70" />
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-6 grid gap-4 lg:grid-cols-3">
+            <div className="dashboard-card h-56 animate-pulse bg-muted/40 lg:col-span-2" />
+            <div className="dashboard-card h-56 animate-pulse bg-muted/40" />
+          </div>
         </div>
       </div>
     );

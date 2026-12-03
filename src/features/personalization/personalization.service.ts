@@ -11,9 +11,19 @@ import type {
   UserProfile,
   VocabularyRecommendation,
 } from "@/features/personalization/personalization.types";
+import {
+  collectPlacementKnownWordIds,
+  compareLearningLevels,
+  suggestTargetLevel,
+} from "@/features/personalization/placement-test.engine";
 import { rankVocabularyRecommendations } from "@/features/personalization/recommendation.engine";
 import { getCurrentAuthSession } from "@/features/shared/demo-auth";
+import {
+  applyQuizAnswerToLearningRecord,
+  createEmptyLearningRecord,
+} from "@/features/shared/learning-rules";
 import { getPersistedState, updatePersistedState } from "@/features/shared/storage";
+import type { LearningRecord } from "@/features/shared/types";
 import { getVocabularyStoreSnapshot } from "@/features/vocabulary/vocabulary.loader";
 
 const PLACEMENT_HISTORY_KEY_PREFIX = "vocabup:placement-history:v1:";
@@ -207,6 +217,7 @@ export const mockPersonalizationRepository: PersonalizationRepository = {
     const store = getVocabularyStoreSnapshot();
     if (store.status !== "ready") return [];
     const state = getPersistedState();
+    const placementKnownWordIds = collectPlacementKnownWordIds(this.getPlacementHistory());
     return rankVocabularyRecommendations(
       {
         entries: store.entries,
@@ -216,13 +227,14 @@ export const mockPersonalizationRepository: PersonalizationRepository = {
         learningRecords: state.learningRecords,
         notebookRecords: state.notebookRecords,
       },
-      { limit },
+      { limit, placementKnownWordIds },
     );
   },
 
   getDailyPlan(): DailyLearningPlan {
     const store = getVocabularyStoreSnapshot();
     const state = getPersistedState();
+    const placementKnownWordIds = collectPlacementKnownWordIds(this.getPlacementHistory());
     return generateDailyLearningPlan({
       entries: store.entries,
       toeicCollectionIds: store.indexes.toeicCollectionIds,
@@ -232,6 +244,7 @@ export const mockPersonalizationRepository: PersonalizationRepository = {
       notebookRecords: state.notebookRecords,
       activities: state.activities,
       activeSession: state.activeFlashcardSession,
+      placementKnownWordIds,
     });
   },
 
@@ -249,9 +262,28 @@ export const mockPersonalizationRepository: PersonalizationRepository = {
   },
 
   async savePlacementResult(result: PlacementTestResult): Promise<PlacementTestResult> {
+    const currentProfile = this.getProfile();
+    const currentPrefs = this.getPreferences();
+    const recommendedTarget =
+      result.recommendedTargetLevel ??
+      suggestTargetLevel(result.estimatedLevel, {
+        learningPurpose: currentProfile.learningPurpose,
+        targetExam: currentPrefs.targetExam,
+      });
+
+    const nextTargetLevel =
+      compareLearningLevels(currentProfile.targetLevel, result.estimatedLevel) <= 0
+        ? recommendedTarget
+        : currentProfile.targetLevel;
+
+    const enrichedResult: PlacementTestResult = {
+      ...result,
+      recommendedTargetLevel: recommendedTarget,
+    };
+
     if (typeof window !== "undefined") {
       const auth = getCurrentAuthSession();
-      const history = [result, ...this.getPlacementHistory()].slice(0, 10);
+      const history = [enrichedResult, ...this.getPlacementHistory()].slice(0, 10);
       try {
         window.localStorage.setItem(
           `${PLACEMENT_HISTORY_KEY_PREFIX}${auth.userId}`,
@@ -261,8 +293,32 @@ export const mockPersonalizationRepository: PersonalizationRepository = {
         // Ignore quota errors
       }
     }
-    await this.updateProfile({ englishLevel: result.estimatedLevel });
-    return result;
+
+    const answeredItems = enrichedResult.answeredItems ?? [];
+    if (answeredItems.length > 0) {
+      const now = new Date();
+      updatePersistedState((prev) => {
+        const nextRecords: Record<string, LearningRecord> = { ...prev.learningRecords };
+        for (const item of answeredItems) {
+          if (!item.vocabularyId) continue;
+          const existing =
+            nextRecords[item.vocabularyId] ??
+            createEmptyLearningRecord(item.vocabularyId, prev.userId);
+          nextRecords[item.vocabularyId] = applyQuizAnswerToLearningRecord(
+            existing,
+            item.isCorrect,
+            now,
+          );
+        }
+        return { ...prev, learningRecords: nextRecords };
+      });
+    }
+
+    await this.updateProfile({
+      englishLevel: enrichedResult.estimatedLevel,
+      targetLevel: nextTargetLevel,
+    });
+    return enrichedResult;
   },
 
   generateAdaptiveQuiz(options: { count?: number; seed?: number } = {}) {

@@ -36,6 +36,7 @@ import {
   DatasetStatusState,
   HighlightedSentence,
   SpeakButton,
+  StatusBadge,
   WordListRow,
 } from "@/components/vocabulary/WordShared";
 import {
@@ -87,6 +88,10 @@ function DashboardPage() {
   );
   const [headerDateText, setHeaderDateText] = useState("Hôm nay");
   const [sessionOpen, setSessionOpen] = useState(false);
+  const [activeLessonWordIds, setActiveLessonWordIds] = useState<string[]>([]);
+  const [lessonOutcomes, setLessonOutcomes] = useState<Record<string, "remembered" | "again">>({});
+  const [savingWord, setSavingWord] = useState(false);
+  const [lessonSaveError, setLessonSaveError] = useState<string | null>(null);
   const [sessionIndex, setSessionIndex] = useState(0);
   const [sessionDone, setSessionDone] = useState(false);
   const [lessonOutcome, setLessonOutcome] = useState<{
@@ -103,7 +108,12 @@ function DashboardPage() {
     setSelectedLevel(overview.preferences.preferredLevel);
   }, [overview.preferences.preferredLevel]);
 
-  const sessionWords = overview.currentLesson.wordIds
+  const lessonWordIdSource =
+    sessionOpen && activeLessonWordIds.length > 0
+      ? activeLessonWordIds
+      : overview.currentLesson.wordIds;
+
+  const sessionWords = lessonWordIdSource
     .map((id) => vocabulary.getById(id))
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
@@ -134,6 +144,10 @@ function DashboardPage() {
 
   function startLesson() {
     if (sessionWords.length === 0) return;
+    setActiveLessonWordIds(sessionWords.map((w) => w.entry.id));
+    setLessonOutcomes({});
+    setLessonSaveError(null);
+    setSavingWord(false);
     setSessionIndex(0);
     setSessionDone(false);
     setLessonOutcome(null);
@@ -147,17 +161,38 @@ function DashboardPage() {
     }
   }
 
-  function finishCurrentWord() {
+  async function finishCurrentWord(outcome: "remembered" | "again") {
+    if (!currentWord || savingWord) return;
+    setSavingWord(true);
+    setLessonSaveError(null);
+
+    const wordId = currentWord.entry.id;
+    const saved = await study.recordLessonWordRating(
+      wordId,
+      outcome,
+      overview.currentLesson.id,
+    );
+    setSavingWord(false);
+
+    if (!saved.ok) {
+      setLessonSaveError(saved.error ?? "Không thể lưu trạng thái từ. Vui lòng thử lại.");
+      return;
+    }
+
+    setLessonOutcomes((prev) => ({ ...prev, [wordId]: outcome }));
+
     if (sessionIndex + 1 < sessionWords.length) {
       setSessionIndex(sessionIndex + 1);
       return;
     }
-    const outcome = study.completeQuickDashboardLesson(
+
+    const result = study.completeQuickDashboardLesson(
       overview.currentLesson.id,
       sessionWords.map((item) => item.entry.id),
       QUICK_LESSON_REWARD_XP,
+      { skipWordScheduling: true },
     );
-    setLessonOutcome(outcome);
+    setLessonOutcome(result);
     setSessionDone(true);
   }
 
@@ -173,10 +208,15 @@ function DashboardPage() {
           </h1>
         </div>
         <div className="flex items-center gap-3">
-          <div className="hidden items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-sm font-medium sm:flex">
-            <span className="size-2 rounded-full bg-secondary" /> Trình độ {profile.englishLevel} →{" "}
-            {profile.targetLevel}
-          </div>
+          <Link
+            to="/profile"
+            className="hidden items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-sm font-medium text-foreground no-underline hover:bg-muted/50 sm:flex"
+          >
+            <span className="size-2 rounded-full bg-secondary" />
+            {profile.englishLevel === profile.targetLevel
+              ? `Trình độ ${profile.englishLevel}`
+              : `Trình độ ${profile.englishLevel} → ${profile.targetLevel}`}
+          </Link>
           <span className="hidden size-10 items-center justify-center rounded-full bg-sage-soft font-semibold text-primary sm:flex">
             {overview.learnerInitials}
           </span>
@@ -723,7 +763,18 @@ function DashboardPage() {
                 </DialogDescription>
               </DialogHeader>
               <div className="mt-6 flex flex-wrap justify-center gap-2">
-                <Button type="button" onClick={() => setSessionOpen(false)}>
+                {Object.values(lessonOutcomes).includes("again") ? (
+                  <Button asChild>
+                    <Link to="/review" onClick={() => setSessionOpen(false)}>
+                      Ôn tập từ đã đánh dấu
+                    </Link>
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant={Object.values(lessonOutcomes).includes("again") ? "outline" : "default"}
+                  onClick={() => setSessionOpen(false)}
+                >
                   Quay lại Dashboard
                 </Button>
                 <Button asChild variant="outline">
@@ -735,7 +786,10 @@ function DashboardPage() {
             <>
               <DialogHeader>
                 <div className="mb-1 flex items-center justify-between text-xs font-medium text-muted-foreground">
-                  <span>{overview.currentLesson.subtitle}</span>
+                  <span className="flex items-center gap-2">
+                    <span>{overview.currentLesson.subtitle}</span>
+                    <StatusBadge status={currentWord.progress.status} />
+                  </span>
                   <span>
                     {sessionIndex + 1} / {sessionWords.length}
                   </span>
@@ -749,6 +803,14 @@ function DashboardPage() {
                   Nghe phát âm, đọc ví dụ và đánh dấu để tiếp tục.
                 </DialogDescription>
               </DialogHeader>
+              {lessonSaveError ? (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                >
+                  {lessonSaveError}
+                </div>
+              ) : null}
               <div className="rounded-lg border border-border bg-muted/40 px-5 py-7 text-center sm:px-8">
                 <div className="mb-4 flex items-center justify-center gap-3">
                   <h3 className="font-display text-3xl font-bold">{currentWord.entry.word}</h3>
@@ -783,10 +845,19 @@ function DashboardPage() {
                 })()}
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <Button type="button" variant="outline" onClick={finishCurrentWord}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={savingWord}
+                  onClick={() => void finishCurrentWord("again")}
+                >
                   <Headphones className="size-4" aria-hidden="true" /> Ôn lại
                 </Button>
-                <Button type="button" onClick={finishCurrentWord}>
+                <Button
+                  type="button"
+                  disabled={savingWord}
+                  onClick={() => void finishCurrentWord("remembered")}
+                >
                   <Check className="size-4" aria-hidden="true" /> Đã nhớ
                 </Button>
               </div>

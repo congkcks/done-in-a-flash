@@ -203,7 +203,13 @@ export const mockProgressRepository: ProgressRepository = {
     const lessonPool = preferredPool.length > 0 ? preferredPool : store.entries;
     const unlearnedInLevel = lessonPool.filter((entry) => {
       const rec = state.learningRecords[entry.id];
-      return !rec || (rec.reviewCount === 0 && rec.correctCount === 0);
+      return (
+        !rec ||
+        (rec.status === "new" &&
+          rec.reviewCount === 0 &&
+          rec.correctCount === 0 &&
+          rec.incorrectCount === 0)
+      );
     });
     const quickWordIds = (unlearnedInLevel.length > 0 ? unlearnedInLevel : lessonPool)
       .slice(0, QUICK_LESSON_SIZE)

@@ -194,10 +194,16 @@ describe("VocabUp Integrated UI flows", () => {
 
     // Chapter 05 journey track switcher
     fireEvent.click(
-      screen.getByRole("button", { name: /Bứt phá IELTS 7\.5\+ Academic/i }),
+      screen.getByRole("button", { name: /Vững vàng Trung cấp B1/i }),
     );
-    expect(await screen.findByText("Hoàng Nam · Khóa IELTS 7.5+")).toBeInTheDocument();
-  });
+    expect(await screen.findByText("Hoàng Nam · Lộ trình B1")).toBeInTheDocument();
+
+    // P3: Footer links to /privacy and /terms, and no IELTS 7.5+ / C1-C2 marketing claims
+    expect(screen.getByRole("link", { name: "Chính sách bảo mật" })).toHaveAttribute("href", "/privacy");
+    expect(screen.getByRole("link", { name: "Điều khoản sử dụng" })).toHaveAttribute("href", "/terms");
+    expect(screen.queryByText(/IELTS 7\.5\+/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/CEFR A1 đến C2/i)).not.toBeInTheDocument();
+  }, 15_000);
 
   it("shows Vào học ngay CTA on Landing Page when user is signed in", async () => {
     signInDemo("minhanh@vocabup.demo", "Minh Anh");
@@ -262,10 +268,15 @@ describe("VocabUp Integrated UI flows", () => {
 
     expect(await screen.findByText("Mặt trước · Nhấn để lật")).toBeInTheDocument();
 
+    // P2: Rating buttons must be disabled before flipping the flashcard
+    expect(screen.getByRole("button", { name: "Again" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Good" })).toBeDisabled();
+
     const card = screen.getByRole("button", { name: /Lật thẻ để xem nghĩa/i });
     fireEvent.click(card);
 
     expect(await screen.findByText("Mặt sau · Nghĩa & Ví dụ")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Again" })).toBeEnabled();
 
     const goodBtn = screen.getByRole("button", { name: "Good" });
     fireEvent.click(goodBtn);
@@ -308,11 +319,28 @@ describe("VocabUp Integrated UI flows", () => {
     expect(await screen.findByText(/1\/3\.522/i)).toBeInTheDocument();
   });
 
-  it("starts a quiz, completes it, and renders statistics page with level breakdown", async () => {
+  it("starts a quiz, completes it, hides context-choice translation before answer, and renders statistics page", async () => {
     await renderAtPath("/quiz");
+    // Select context-choice mode so we verify translation is hidden before answering
+    const modeTrigger = screen.getByLabelText("Chọn dạng câu hỏi Quiz");
+    fireEvent.click(modeTrigger);
+    const ctxItem = await screen.findByRole("option", { name: "Chọn từ theo ngữ cảnh" });
+    fireEvent.click(ctxItem);
+
     const startBtn = await screen.findByRole("button", { name: /Bắt đầu làm Quiz/i });
     fireEvent.click(startBtn);
     expect(await screen.findByText(/Câu 1 \//i)).toBeInTheDocument();
+    expect(screen.queryByText(/Bản dịch:/i)).not.toBeInTheDocument();
+
+    // Pick first option and submit to reveal translation
+    const optionButtons = screen
+      .getAllByRole("button")
+      .filter((btn) => !btn.textContent?.includes("Bỏ qua") && !btn.textContent?.includes("Kiểm tra đáp án") && !btn.closest("header") && !btn.closest("aside"));
+    if (optionButtons[0]) {
+      fireEvent.click(optionButtons[0]);
+      fireEvent.click(screen.getByRole("button", { name: /Kiểm tra đáp án/i }));
+      expect(await screen.findByText(/Bản dịch:/i)).toBeInTheDocument();
+    }
 
     cleanup();
     await renderAtPath("/statistics");

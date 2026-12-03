@@ -1,7 +1,23 @@
 import { resolveApiConfig } from "@/features/api/config";
 
+export interface RawRefreshResult {
+  ok: boolean;
+  status: number;
+  accessToken: string | null;
+  user?: {
+    id: string;
+    email: string;
+    displayName: string;
+    avatarUrl?: string | null;
+    emailVerified?: boolean;
+    providers?: string[];
+    hasPassword?: boolean;
+  };
+  error?: string;
+}
+
 let inMemoryAccessToken: string | null = null;
-let refreshPromise: Promise<string | null> | null = null;
+let refreshSessionPromise: Promise<RawRefreshResult> | null = null;
 
 export function getAccessToken(): string | null {
   return inMemoryAccessToken;
@@ -46,10 +62,10 @@ async function parseErrorMessage(response: Response): Promise<string> {
   return `Yêu cầu API thất bại (${response.status}).`;
 }
 
-export async function refreshAccessTokenSingleFlight(): Promise<string | null> {
-  if (refreshPromise) return refreshPromise;
+export async function refreshSessionSingleFlight(): Promise<RawRefreshResult> {
+  if (refreshSessionPromise) return refreshSessionPromise;
 
-  refreshPromise = (async () => {
+  refreshSessionPromise = (async (): Promise<RawRefreshResult> => {
     const { apiBaseUrl } = resolveApiConfig();
     try {
       const response = await fetch(`${apiBaseUrl}/api/auth/refresh`, {
@@ -59,24 +75,52 @@ export async function refreshAccessTokenSingleFlight(): Promise<string | null> {
       });
       if (!response.ok) {
         inMemoryAccessToken = null;
-        return null;
+        return {
+          ok: false,
+          status: response.status,
+          accessToken: null,
+          error: await parseErrorMessage(response),
+        };
       }
-      const data = (await response.json()) as { accessToken?: string };
+      const data = (await response.json()) as {
+        accessToken?: string;
+        user?: RawRefreshResult["user"];
+      };
       if (typeof data.accessToken === "string" && data.accessToken.length > 0) {
         inMemoryAccessToken = data.accessToken;
-        return data.accessToken;
+        return {
+          ok: true,
+          status: response.status,
+          accessToken: data.accessToken,
+          ...(data.user ? { user: data.user } : {}),
+        };
       }
       inMemoryAccessToken = null;
-      return null;
-    } catch {
+      return {
+        ok: false,
+        status: response.status,
+        accessToken: null,
+        error: "Phiên đăng nhập không hợp lệ.",
+      };
+    } catch (err) {
       inMemoryAccessToken = null;
-      return null;
+      return {
+        ok: false,
+        status: 0,
+        accessToken: null,
+        error: err instanceof Error ? err.message : "Không thể kết nối tới máy chủ.",
+      };
     } finally {
-      refreshPromise = null;
+      refreshSessionPromise = null;
     }
   })();
 
-  return refreshPromise;
+  return refreshSessionPromise;
+}
+
+export async function refreshAccessTokenSingleFlight(): Promise<string | null> {
+  const res = await refreshSessionSingleFlight();
+  return res.accessToken;
 }
 
 export async function apiRequest<T>(

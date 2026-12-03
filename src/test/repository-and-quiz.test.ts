@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { mockQuizRepository } from "@/features/mock/quiz.mock";
+import { mockQuizRepository, validateQuizQuestionQuality } from "@/features/mock/quiz.mock";
 import { mockVocabularyRepository } from "@/features/mock/vocabulary.mock";
 import {
   isSpeechSupported,
@@ -10,6 +10,7 @@ import {
 } from "@/features/shared/speech";
 import { resetStorageForTests } from "@/features/shared/storage";
 import { splitHighlightParts } from "@/features/vocabulary/vocabulary.normalizer";
+import { getVocabularyStoreSnapshot } from "@/features/vocabulary/vocabulary.loader";
 
 describe("Vocabulary repository, pronunciation service, and quiz generator", () => {
   beforeEach(() => {
@@ -163,6 +164,32 @@ describe("Vocabulary repository, pronunciation service, and quiz generator", () 
         if (opt !== q.correctAnswer) {
           expect(forbidden.has(opt.toLowerCase())).toBe(false);
         }
+      }
+    }
+  });
+
+  it("passes quality validation across seeds and selects domain-compatible distractors (e.g. potato)", () => {
+    const store = getVocabularyStoreSnapshot();
+    const potato = mockVocabularyRepository.search("potato").find((i) => i.entry.word === "potato");
+    if (potato) {
+      const potatoQuiz = mockQuizRepository.generateQuiz({
+        source: "custom",
+        wordIds: [potato.entry.id],
+        kinds: ["context-choice"],
+        count: 4,
+        seed: 42,
+      });
+      const potatoQ = potatoQuiz.questions.find((q) => q.vocabularyId === potato.entry.id);
+      if (potatoQ && "options" in potatoQ) {
+        expect(potatoQ.options).not.toContain("appearance");
+        expect(validateQuizQuestionQuality(potatoQ, store)).toEqual([]);
+      }
+    }
+
+    for (const seed of [101, 202, 303, 404, 505]) {
+      const batch = mockQuizRepository.generateQuiz({ seed, count: 12 });
+      for (const q of batch.questions) {
+        expect(validateQuizQuestionQuality(q, store)).toEqual([]);
       }
     }
   });

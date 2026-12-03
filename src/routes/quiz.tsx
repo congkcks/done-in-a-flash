@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
+  AlertCircle,
   Check,
   ClipboardCheck,
   Layers,
+  Loader2,
   Play,
   RotateCcw,
   SkipForward,
@@ -24,7 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DatasetStatusState, PageHeader, SpeakButton } from "@/components/vocabulary/WordShared";
-import type { GeneratedQuiz, QuizSource } from "@/features/quiz/quiz.repository";
+import type { GeneratedQuiz, QuizSource, SubmitQuizParams } from "@/features/quiz/quiz.repository";
 import { useProgressOverview, useRepositories } from "@/features/repositories";
 import { formatShortDateVi } from "@/features/shared/date";
 import { isSpeechSupported } from "@/features/shared/speech";
@@ -93,11 +95,15 @@ function QuizPage() {
   const [seed, setSeed] = useState<number>(20261127);
 
   const [activeQuiz, setActiveQuiz] = useState<GeneratedQuiz | null>(null);
+  const [activeQuizType, setActiveQuizType] = useState<string>("mix");
   const [submissionId, setSubmissionId] = useState<string>("");
   const [startedAtMs, setStartedAtMs] = useState<number>(0);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<QuizAnswerRecord[]>([]);
   const [completedAttempt, setCompletedAttempt] = useState<QuizAttempt | null>(null);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [pendingSubmission, setPendingSubmission] = useState<SubmitQuizParams | null>(null);
   const submittedGuardRef = useRef(false);
 
   // Per-question input state
@@ -172,12 +178,16 @@ function QuizPage() {
       });
     }
     submittedGuardRef.current = false;
+    setActiveQuizType(src === "adaptive" && !overrides?.wordIds ? "adaptive" : selectedMode);
     setSubmissionId(`quiz-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
     setStartedAtMs(Date.now());
     setActiveQuiz(generated);
     setCurrentIndex(0);
     setAnswers([]);
     setCompletedAttempt(null);
+    setSaveState("idle");
+    setSaveError(null);
+    setPendingSubmission(null);
     resetQuestionInputs();
   }
 
@@ -292,7 +302,23 @@ function QuizPage() {
     setAnswers((prev) => [...prev, record]);
   }
 
-  function handleNextQuestion() {
+  async function persistQuizSubmission(params: SubmitQuizParams) {
+    setSaveState("saving");
+    setSaveError(null);
+    const result = await quiz.submitQuizAttemptWithSync(params);
+    setCompletedAttempt(result.attempt);
+    if (result.ok) {
+      setSaveState("saved");
+      setSaveError(null);
+      setPendingSubmission(null);
+    } else {
+      setSaveState("error");
+      setSaveError(result.error ?? "Không thể lưu kết quả Quiz lên máy chủ.");
+      setPendingSubmission(params);
+    }
+  }
+
+  async function handleNextQuestion() {
     if (!activeQuiz) return;
     if (currentIndex + 1 < activeQuiz.questions.length) {
       setCurrentIndex((i) => i + 1);
@@ -303,15 +329,18 @@ function QuizPage() {
     if (submittedGuardRef.current) return;
     submittedGuardRef.current = true;
 
-    const attempt = quiz.submitQuizAttempt({
+    const params: SubmitQuizParams = {
       submissionId,
+      quizType: activeQuizType,
       title: activeQuiz.title,
       seed: activeQuiz.seed,
       durationMs: Math.max(1000, Date.now() - startedAtMs),
       answers,
-    });
-    setCompletedAttempt(attempt);
+    };
+
     setActiveQuiz(null);
+    setPendingSubmission(params);
+    await persistQuizSubmission(params);
   }
 
   const canSubmit = (() => {
@@ -343,8 +372,47 @@ function QuizPage() {
           error={datasetError}
           onRetry={retryDataset}
         />
+      ) : saveState === "saving" && !completedAttempt ? (
+        <section className="mx-auto max-w-2xl">
+          <div className="dashboard-card p-8 text-center" role="status">
+            <Loader2 className="mx-auto mb-3 size-8 animate-spin text-primary" aria-hidden="true" />
+            <h2 className="font-display text-xl font-bold">Đang lưu kết quả Quiz...</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Hệ thống đang xác nhận lịch sử làm bài và điểm XP với máy chủ.
+            </p>
+          </div>
+        </section>
       ) : completedAttempt ? (
         <section className="mx-auto max-w-2xl space-y-6">
+          {saveState === "error" ? (
+            <div
+              role="alert"
+              className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="flex items-start gap-2.5 text-destructive">
+                <AlertCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+                <div>
+                  <p className="font-semibold">Chưa thể lưu kết quả Quiz lên máy chủ</p>
+                  <p className="mt-0.5 text-xs text-foreground/85">
+                    {saveError ?? "Lỗi kết nối máy chủ."} Kết quả bài làm của bạn vẫn được giữ
+                    trên màn hình và XP chưa được cộng để tránh sai lệch.
+                  </p>
+                </div>
+              </div>
+              {pendingSubmission ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  className="shrink-0"
+                  onClick={() => void persistQuizSubmission(pendingSubmission)}
+                >
+                  <RotateCcw className="size-4" aria-hidden="true" /> Thử lưu lại
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="dashboard-card p-6 text-center sm:p-8">
             <span className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-sage-soft text-primary">
               <Trophy className="size-7" aria-hidden="true" />
@@ -375,9 +443,19 @@ function QuizPage() {
               </div>
               <div className="rounded-lg border border-border bg-muted/60 p-4">
                 <p className="text-xs text-muted-foreground">XP thưởng</p>
-                <p className="mt-1 font-display text-2xl font-bold text-primary">
-                  +{completedAttempt.xpEarned}
-                </p>
+                {saveState === "error" ? (
+                  <p className="mt-1 font-display text-lg font-bold text-destructive">
+                    Chưa lưu (+{completedAttempt.xpEarned})
+                  </p>
+                ) : saveState === "saving" ? (
+                  <p className="mt-1 font-display text-lg font-bold text-muted-foreground">
+                    Đang lưu...
+                  </p>
+                ) : (
+                  <p className="mt-1 font-display text-2xl font-bold text-primary">
+                    +{completedAttempt.xpEarned}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -541,9 +619,11 @@ function QuizPage() {
               <div className="mt-5 space-y-4">
                 <div className="rounded-lg border border-border bg-muted/40 p-4">
                   <p className="text-base font-medium">“{currentQuestion.sentenceWithBlank}”</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {currentQuestion.translation}
-                  </p>
+                  {questionFeedback ? (
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      Bản dịch: {currentQuestion.translation}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   {currentQuestion.options.map((option) => (
@@ -564,9 +644,11 @@ function QuizPage() {
               <div className="mt-5 space-y-3">
                 <div className="rounded-lg border border-border bg-muted/40 p-4">
                   <p className="text-base font-medium">“{currentQuestion.sentence}”</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {currentQuestion.translation}
-                  </p>
+                  {questionFeedback ? (
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      Bản dịch: {currentQuestion.translation}
+                    </p>
+                  ) : null}
                 </div>
                 <Input
                   value={fillText}
@@ -697,7 +779,7 @@ function QuizPage() {
                   </Button>
                 </>
               ) : (
-                <Button type="button" className="ml-auto" onClick={handleNextQuestion}>
+                <Button type="button" className="ml-auto" onClick={() => void handleNextQuestion()}>
                   {currentIndex + 1 < activeQuiz.questions.length ? "Câu tiếp theo" : "Xem kết quả"}
                 </Button>
               )}

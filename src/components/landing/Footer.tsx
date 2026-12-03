@@ -145,24 +145,22 @@ export function Footer() {
           </p>
           <div className="flex flex-wrap items-center gap-space-lg">
             <Link
-              to="/"
-              hash="chapter-01"
+              to="/privacy"
               className="text-ed-primary-fixed-dim no-underline transition-colors hover:text-ed-on-primary"
             >
               Chính sách bảo mật
             </Link>
             <Link
-              to="/"
-              hash="chapter-04"
+              to="/terms"
               className="text-ed-primary-fixed-dim no-underline transition-colors hover:text-ed-on-primary"
             >
               Điều khoản sử dụng
             </Link>
             <Link
-              to="/vocabulary"
+              to="/donate"
               className="text-ed-primary-fixed-dim no-underline transition-colors hover:text-ed-on-primary"
             >
-              Liên hệ học thuật
+              Ủng hộ dự án
             </Link>
           </div>
         </div>

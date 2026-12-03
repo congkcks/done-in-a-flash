@@ -1,10 +1,62 @@
 import type {
+  LearningPurpose,
   PlacementAnswerEntry,
   PlacementQuestionItem,
   PlacementTestResult,
+  TargetExam,
 } from "@/features/personalization/personalization.types";
 import type { QuizRepository } from "@/features/quiz/quiz.repository";
-import type { QuizQuestionKind, VocabularyEntry } from "@/features/shared/types";
+import type { LearningLevel, QuizQuestionKind, VocabularyEntry } from "@/features/shared/types";
+
+const LEVEL_RANK: Record<LearningLevel, number> = {
+  A1: 0,
+  A2: 1,
+  B1: 2,
+  TOEIC: 3,
+};
+
+export function compareLearningLevels(a: LearningLevel, b: LearningLevel): number {
+  return LEVEL_RANK[a] - LEVEL_RANK[b];
+}
+
+/**
+ * Recommends a target level strictly higher than `currentLevel` when available.
+ */
+export function suggestTargetLevel(
+  currentLevel: LearningLevel,
+  options?: { learningPurpose?: LearningPurpose; targetExam?: TargetExam },
+): LearningLevel {
+  if (
+    (options?.learningPurpose === "toeic" || options?.targetExam === "toeic") &&
+    currentLevel !== "TOEIC"
+  ) {
+    return "TOEIC";
+  }
+  switch (currentLevel) {
+    case "A1":
+      return "A2";
+    case "A2":
+      return "B1";
+    case "B1":
+      return "TOEIC";
+    case "TOEIC":
+      return "TOEIC";
+  }
+}
+
+export function collectPlacementKnownWordIds(
+  placementHistory: readonly PlacementTestResult[],
+): Set<string> {
+  const known = new Set<string>();
+  for (const attempt of placementHistory) {
+    for (const item of attempt.answeredItems ?? []) {
+      if (item.isCorrect && item.vocabularyId) {
+        known.add(item.vocabularyId);
+      }
+    }
+  }
+  return known;
+}
 
 export const PLACEMENT_DISCLAIMER =
   "Kết quả này là trình độ từ vựng ước lượng dựa trên bộ dữ liệu VocabUp (A1–B1), không phải chứng chỉ CEFR chính thức.";
@@ -146,10 +198,16 @@ export function evaluatePlacementTest(
   return {
     id: `placement-${now.getTime()}`,
     estimatedLevel,
+    recommendedTargetLevel: suggestTargetLevel(estimatedLevel),
     score: totalCorrect,
     totalQuestions,
     accuracyPercent,
     breakdownByLevel,
+    answeredItems: answers.map((ans) => ({
+      vocabularyId: ans.vocabularyId,
+      targetLevel: ans.targetLevel,
+      isCorrect: ans.isCorrect,
+    })),
     disclaimer: PLACEMENT_DISCLAIMER,
     completedAt: now.toISOString(),
   };

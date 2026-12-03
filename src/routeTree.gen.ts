@@ -17,12 +17,14 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as NotebookRouteImport } from './routes/notebook'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as PlacementTestRouteImport } from './routes/placement-test'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as QuizRouteImport } from './routes/quiz'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ReviewRouteImport } from './routes/review'
 import { Route as StatisticsRouteImport } from './routes/statistics'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as VocabularyIndexRouteImport } from './routes/vocabulary/index'
 import { Route as VocabularyWordIdRouteImport } from './routes/vocabulary/$wordId'
@@ -67,6 +69,11 @@ const PlacementTestRoute = PlacementTestRouteImport.update({
   path: '/placement-test',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -97,6 +104,11 @@ const StatisticsRoute = StatisticsRouteImport.update({
   path: '/statistics',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
@@ -122,12 +134,14 @@ export interface FileRoutesByFullPath {
   '/notebook': typeof NotebookRoute
   '/onboarding': typeof OnboardingRoute
   '/placement-test': typeof PlacementTestRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/quiz': typeof QuizRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/review': typeof ReviewRoute
   '/statistics': typeof StatisticsRoute
+  '/terms': typeof TermsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/vocabulary/$wordId': typeof VocabularyWordIdRoute
   '/vocabulary/': typeof VocabularyIndexRoute
@@ -141,12 +155,14 @@ export interface FileRoutesByTo {
   '/notebook': typeof NotebookRoute
   '/onboarding': typeof OnboardingRoute
   '/placement-test': typeof PlacementTestRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/quiz': typeof QuizRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/review': typeof ReviewRoute
   '/statistics': typeof StatisticsRoute
+  '/terms': typeof TermsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/vocabulary/$wordId': typeof VocabularyWordIdRoute
   '/vocabulary': typeof VocabularyIndexRoute
@@ -161,12 +177,14 @@ export interface FileRoutesById {
   '/notebook': typeof NotebookRoute
   '/onboarding': typeof OnboardingRoute
   '/placement-test': typeof PlacementTestRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/quiz': typeof QuizRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/review': typeof ReviewRoute
   '/statistics': typeof StatisticsRoute
+  '/terms': typeof TermsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/vocabulary/$wordId': typeof VocabularyWordIdRoute
   '/vocabulary/': typeof VocabularyIndexRoute
@@ -182,12 +200,14 @@ export interface FileRouteTypes {
     | '/notebook'
     | '/onboarding'
     | '/placement-test'
+    | '/privacy'
     | '/profile'
     | '/quiz'
     | '/register'
     | '/reset-password'
     | '/review'
     | '/statistics'
+    | '/terms'
     | '/auth/callback'
     | '/vocabulary/$wordId'
     | '/vocabulary/'
@@ -201,12 +221,14 @@ export interface FileRouteTypes {
     | '/notebook'
     | '/onboarding'
     | '/placement-test'
+    | '/privacy'
     | '/profile'
     | '/quiz'
     | '/register'
     | '/reset-password'
     | '/review'
     | '/statistics'
+    | '/terms'
     | '/auth/callback'
     | '/vocabulary/$wordId'
     | '/vocabulary'
@@ -220,12 +242,14 @@ export interface FileRouteTypes {
     | '/notebook'
     | '/onboarding'
     | '/placement-test'
+    | '/privacy'
     | '/profile'
     | '/quiz'
     | '/register'
     | '/reset-password'
     | '/review'
     | '/statistics'
+    | '/terms'
     | '/auth/callback'
     | '/vocabulary/$wordId'
     | '/vocabulary/'
@@ -240,12 +264,14 @@ export interface RootRouteChildren {
   NotebookRoute: typeof NotebookRoute
   OnboardingRoute: typeof OnboardingRoute
   PlacementTestRoute: typeof PlacementTestRoute
+  PrivacyRoute: typeof PrivacyRoute
   ProfileRoute: typeof ProfileRoute
   QuizRoute: typeof QuizRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ReviewRoute: typeof ReviewRoute
   StatisticsRoute: typeof StatisticsRoute
+  TermsRoute: typeof TermsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   VocabularyWordIdRoute: typeof VocabularyWordIdRoute
   VocabularyIndexRoute: typeof VocabularyIndexRoute
@@ -309,6 +335,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlacementTestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile': {
       id: '/profile'
       path: '/profile'
@@ -351,6 +384,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StatisticsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth/callback': {
       id: '/auth/callback'
       path: '/auth/callback'
@@ -384,12 +424,14 @@ const rootRouteChildren: RootRouteChildren = {
   NotebookRoute: NotebookRoute,
   OnboardingRoute: OnboardingRoute,
   PlacementTestRoute: PlacementTestRoute,
+  PrivacyRoute: PrivacyRoute,
   ProfileRoute: ProfileRoute,
   QuizRoute: QuizRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ReviewRoute: ReviewRoute,
   StatisticsRoute: StatisticsRoute,
+  TermsRoute: TermsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   VocabularyWordIdRoute: VocabularyWordIdRoute,
   VocabularyIndexRoute: VocabularyIndexRoute,

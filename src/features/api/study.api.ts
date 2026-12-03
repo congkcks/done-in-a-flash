@@ -730,10 +730,133 @@ export function createApiStudyRepository(): StudyRepository {
       return getCloudSnapshot().reviewEvents.slice(0, limit);
     },
 
+    async recordLessonWordRating(
+      wordId: string,
+      outcome: "remembered" | "again",
+      lessonId = "daily-lesson",
+      now: Date = new Date(),
+    ): Promise<{ ok: boolean; result: ReviewSubmissionResult | null; error?: string }> {
+      const store = getVocabularyStoreSnapshot();
+      const resolvedId = store.indexes.byId.has(wordId) ? wordId : mapLegacyWordId(wordId);
+      const entry = store.indexes.byId.get(resolvedId);
+      if (!entry) {
+        return { ok: false, result: null, error: "Không tìm thấy từ vựng." };
+      }
+
+      const snap = getCloudSnapshot();
+      const existingRecord =
+        snap.learningRecords[resolvedId] ?? createEmptyLearningRecord(resolvedId, snap.userId);
+      const isNewWord = existingRecord.reviewCount === 0 && existingRecord.correctCount === 0;
+      const rating: ReviewRating = outcome === "remembered" ? "good" : "again";
+      const scheduled = scheduleLearningReview(existingRecord, rating, now);
+      const nowIso = now.toISOString();
+      const todayKey = getLocalDateKey(now);
+      const eventId = createSessionId(`ev-lesson-${resolvedId}`);
+
+      // When learner chooses "Ôn lại" in daily lesson, schedule as immediately due in /review
+      const nextRecord: LearningRecord =
+        outcome === "again"
+          ? {
+              ...scheduled.record,
+              nextReviewAt: nowIso,
+            }
+          : scheduled.record;
+
+      const event: ReviewEvent = {
+        id: eventId,
+        wordId: resolvedId,
+        rating,
+        previousStatus: existingRecord.status,
+        nextStatus: nextRecord.status,
+        reviewedAt: nowIso,
+        nextReviewAt: nextRecord.nextReviewAt ?? nowIso,
+        intervalDays: nextRecord.intervalDays,
+      };
+
+      const logEntry: ActivityLogEntry = {
+        id: eventId,
+        kind: "lesson",
+        title: `Bài học ngày "${entry.word}" (${outcome === "again" ? "Ôn lại" : "Đã nhớ"})`,
+        xpEarned: 0,
+        wordsCount: 1,
+        createdAt: nowIso,
+      };
+
+      try {
+        await apiRequest("/api/study/review", {
+          method: "POST",
+          body: JSON.stringify({
+            eventId,
+            vocabularyId: resolvedId,
+            meaningId: entry.meanings[0]?.id ?? null,
+            eventType: "lesson",
+            rating,
+            status: nextRecord.status,
+            firstStudiedAt: nextRecord.firstStudiedAt ?? nowIso,
+            lastReviewedAt: nowIso,
+            nextReviewAt: nextRecord.nextReviewAt ?? nowIso,
+            reviewCount: nextRecord.reviewCount,
+            correctCount: nextRecord.correctCount,
+            incorrectCount: nextRecord.incorrectCount,
+            intervalDays: nextRecord.intervalDays,
+            consecutiveSuccesses: nextRecord.consecutiveSuccesses,
+            xpEarned: 0,
+            activityDate: todayKey,
+            isNewWord,
+            metadata: { lessonId, outcome, logTitle: logEntry.title },
+          }),
+        });
+
+        updateCloudSnapshot((prev) => ({
+          ...prev,
+          syncStatus: "synced",
+          lastSyncedAt: new Date().toISOString(),
+          lastError: null,
+          learningRecords: { ...prev.learningRecords, [resolvedId]: nextRecord },
+          reviewEvents: [event, ...prev.reviewEvents].slice(0, 100),
+          activities: upsertActivity(
+            prev.activities,
+            { wordsCount: 1, xpEarned: 0, sessionsCount: 0 },
+            todayKey,
+          ),
+          activityLogs: [logEntry, ...prev.activityLogs].slice(0, 50),
+        }));
+
+        return {
+          ok: true,
+          result: {
+            event,
+            progress: toWordProgress(
+              nextRecord,
+              Boolean(snap.notebookRecords[resolvedId]),
+              now,
+            ),
+            xpEarned: 0,
+            intervalLabel: outcome === "again" ? "Cần ôn ngay" : scheduled.intervalLabel,
+          },
+        };
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Không thể lưu trạng thái từ vựng.";
+        console.error("[VocabUp][Lesson] Failed to save word status", {
+          vocabularyId: resolvedId,
+          outcome,
+          message,
+        });
+        updateCloudSnapshot((prev) => ({
+          ...prev,
+          syncStatus: "error",
+          lastError: `Lưu từ "${entry.word}" thất bại: ${message}`,
+        }));
+        return { ok: false, result: null, error: message };
+      }
+    },
+
     completeQuickDashboardLesson(
       lessonId: string,
       wordIds: string[],
       xpReward: number,
+      options: { skipWordScheduling?: boolean } = {},
     ): { xpAwarded: number; alreadyCompleted: boolean } {
       const todayKey = getLocalDateKey();
       const sessionKey = `${lessonId}:${todayKey}`;
@@ -745,12 +868,15 @@ export function createApiStudyRepository(): StudyRepository {
       const now = new Date();
       const nowIso = now.toISOString();
       const nextRecords: Record<string, LearningRecord> = { ...snap.learningRecords };
-      for (const id of wordIds) {
-        const existing = nextRecords[id] ?? createEmptyLearningRecord(id, snap.userId);
-        const scheduled = scheduleLearningReview(existing, "good", now);
-        nextRecords[id] = scheduled.record;
+      if (!options.skipWordScheduling) {
+        for (const id of wordIds) {
+          const existing = nextRecords[id] ?? createEmptyLearningRecord(id, snap.userId);
+          const scheduled = scheduleLearningReview(existing, "good", now);
+          nextRecords[id] = scheduled.record;
+        }
       }
 
+      const reportedWordsCount = options.skipWordScheduling ? 0 : wordIds.length;
       const logEntry: ActivityLogEntry = {
         id: `ev-${sessionKey}`,
         kind: "lesson",
@@ -766,7 +892,7 @@ export function createApiStudyRepository(): StudyRepository {
         completedSessionIds: [...prev.completedSessionIds, sessionKey],
         activities: upsertActivity(
           prev.activities,
-          { wordsCount: wordIds.length, xpEarned: xpReward, sessionsCount: 1 },
+          { wordsCount: reportedWordsCount, xpEarned: xpReward, sessionsCount: 1 },
           todayKey,
         ),
         activityLogs: [logEntry, ...prev.activityLogs].slice(0, 50),
@@ -795,7 +921,7 @@ export function createApiStudyRepository(): StudyRepository {
             body: JSON.stringify({
               eventId: `ev-${sessionKey}`,
               xpEarned: xpReward,
-              wordsCount: wordIds.length,
+              wordsCount: reportedWordsCount,
               durationSeconds: 60,
               activityDate: todayKey,
               sessionState: { logTitle: logEntry.title },

@@ -47,6 +47,7 @@ function ReviewPage() {
 
   const dueQueue = study.getDueQueue();
   const upcomingWords = study.getUpcomingReviewWords();
+  const againUpcomingWords = upcomingWords.filter((item) => item.progress.lastRating === "again");
 
   const [queueIds, setQueueIds] = useState<string[] | null>(null);
   const [revealed, setRevealed] = useState(false);
@@ -308,8 +309,21 @@ function ReviewPage() {
               : "Hãy học thêm từ mới qua Flashcard hoặc Quiz để hệ thống bắt đầu lên lịch ôn tập ngắt quãng."}
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
+            {againUpcomingWords.length > 0 ? (
+              <Button
+                type="button"
+                onClick={() => {
+                  setQueueIds(againUpcomingWords.map((item) => item.entry.id));
+                  setSessionLogs([]);
+                  setRevealed(false);
+                  setLastFeedback("");
+                }}
+              >
+                <RotateCcw className="size-4" aria-hidden="true" /> Ôn ngay {againUpcomingWords.length} từ đánh dấu Again
+              </Button>
+            ) : null}
             {upcomingWords.length > 0 ? (
-              <Button type="button" onClick={startCustomUpcomingReview}>
+              <Button type="button" variant={againUpcomingWords.length > 0 ? "outline" : "default"} onClick={startCustomUpcomingReview}>
                 <Sparkles className="size-4" aria-hidden="true" /> Ôn trước 5 từ đã học
               </Button>
             ) : (

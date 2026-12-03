@@ -2,6 +2,7 @@ import { resolveApiConfig } from "@/features/api/config";
 import {
   apiRequest,
   clearAccessToken,
+  refreshSessionSingleFlight,
   setAccessToken,
 } from "@/features/api/http-client";
 import type { LearningLevel } from "@/features/shared/types";
@@ -116,21 +117,20 @@ export async function checkBackendHealth(): Promise<BackendHealthStatus> {
   }
 }
 
-export async function refreshSessionApi(): Promise<AuthActionResult> {
-  try {
-    const data = await apiRequest<AuthSessionResponse>("/api/auth/refresh", {
-      method: "POST",
-      retryOn401: false,
-    });
-    setAccessToken(data.accessToken);
-    return { ok: true, error: null, user: toAuthUser(data.user) };
-  } catch (err) {
-    clearAccessToken();
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : "Chưa có phiên đăng nhập.",
-    };
+export async function refreshSessionApi(): Promise<
+  AuthActionResult & { status?: number }
+> {
+  const res = await refreshSessionSingleFlight();
+  if (res.ok && res.accessToken && res.user) {
+    setAccessToken(res.accessToken);
+    return { ok: true, error: null, user: toAuthUser(res.user), status: res.status };
   }
+  clearAccessToken();
+  return {
+    ok: false,
+    error: res.error ?? "Chưa có phiên đăng nhập.",
+    status: res.status,
+  };
 }
 
 export async function loginWithEmailApi(
