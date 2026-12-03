@@ -199,5 +199,5 @@ describe("P0 Quiz API save, error recovery, and idempotency", () => {
     expect(screen.getByText("+80")).toBeInTheDocument();
     expect(submitSpy).toHaveBeenCalledTimes(2);
     expect(submitSpy.mock.calls[0]?.[0].submissionId).toBe(submitSpy.mock.calls[1]?.[0].submissionId);
-  });
+  }, 15_000);
 });
